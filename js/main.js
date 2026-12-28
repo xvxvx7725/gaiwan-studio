@@ -12,6 +12,7 @@ import { review } from './review.js';
 import { hall, THUMB } from './hall.js';
 import { Skin, MOTIFS, BANDS, goldMask, draw } from './paint.js';
 import * as M from './model.js';
+import { cursor } from './cursor.js';
 const { THREE } = S, { clamp, lerp, smooth, CLAYS, GLAZES, PIGS, OVER } = D, $ = id => document.getElementById(id), KEYS = F.KEYS, sfx = A.sfx, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STEPS = [['clay', '흙'], ['wheel', '물레'], ['trim', '깎기'], ['hand', '빚기'], ['paint', '그림'], ['glaze', '유약'], ['kiln', '가마'], ['open', '완성']]; $('steps').innerHTML = STEPS.map(([k, n]) => `<li data-k="${k}"><button type="button">${n}</button></li>`).join(''); $('jumps').innerHTML = STEPS.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
 let G = M.demo(), stage = 'home', part = 'bowl', spin = 0, spinV = .25, tilt = 0, flip = false, visiting = null, tick = () => {}, dirty = new Set(), tilt3 = .34;
@@ -58,7 +59,15 @@ const nrm = new THREE.Vector3(), face = p => { S.camera.getWorldDirection(nrm); 
 let cue = null; const learnt = new Set(), teach = (id, ...pts) => { cue = learnt.has(id) ? null : { id, pts, t: 0 }; }, ghost = $('ghost'); function ghostStep(dt) { if (!cue || grab) { ghost.style.opacity = 0; return; } cue.t = (cue.t + dt / 2.4) % 1; const { pts } = cue, k = calm ? 0 : smooth(.15, .8, cue.t) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(k)), q = pts.length > 1 ? pts[i].clone().lerp(pts[i + 1], k - i) : pts[0].clone(); q.project(S.camera); ghost.style.transform = `translate(${(q.x + 1) / 2 * innerWidth - 14}px, ${(1 - q.y) / 2 * innerHeight - 6}px) scale(${calm || cue.t > .12 && cue.t < .85 ? .88 : 1})`; ghost.style.opacity = calm ? .9 : Math.min(1, cue.t * 8, (1 - cue.t) * 8); }
 const learn = () => { if (cue) { learnt.add(cue.id); cue = null; } };
 // 손댈 수 있는 곳 위에서는 손 모양
-let hotT = 0; S.canvas.addEventListener('pointermove', e => { if (grab) { S.canvas.style.cursor = grab.hit ? 'grabbing' : 'move'; return; } if (e.pointerType === 'touch' || performance.now() - hotT < 60 || stage === 'home') return; hotT = performance.now(); S.aim(e); const on = tool.hot ? tool.hot() : tool.on && hitPot(['wheel', 'trim', 'hand', 'paint', 'over', 'layer'].includes(stage) ? [part] : KEYS); S.canvas.style.cursor = on ? (tool.cursor || 'grab') : ''; });
+// 커서는 지금 쥔 도구를 따른다. 화면 속 도구가 포인터를 따라다닐 때는 커서를 감춘다
+function toolCur(on) {
+  const ink = () => B.L === 3 ? expect(B.g, 1) : B.c[0] === '#' ? B.c : B.L === 2 ? OVER[B.c]?.[1] || '#d8a63a' : D.pigColor(B.c, 1, 1), k = stage; if (P.busy()) return 'none'; if (tool.cursor) return on ? 'grabbing' : cursor(tool.cursor());
+  if (k === 'clay') return cursor('palm'); if (k === 'wheel') return cursor(!G.ws ? 'palm' : G.ws < 2 ? 'finger' : W.m === 'draw' ? 'pencil' : W.wide > 1.5 ? 'palm' : 'finger'); if (k === 'trim') return cursor(TR); if (k === 'glaze') return GT === 'sponge' ? cursor('sponge') : on ? 'grabbing' : 'grab';
+  if (k === 'hand') return H.m === 'add' ? cursor('bit', H.c === 'g' ? '#d8a63a' : H.c[0] === '#' ? H.c : H.c ? D.pigColor(H.c, 1, 1) : CLAYS[G.clay.type].ox) : cursor(H.m === 'lobe' || H.k === 'pull' ? 'pinch' : H.k === 'soft' ? 'palm' : 'finger');
+  if (k === 'paint' || k === 'over' || k === 'layer') return B.e ? cursor('eraser') : B.L === 1 ? cursor('needle') : cursor({ b: 'brush', t: 'brush', r: 'wide', f: 'stamp', u: 'stamp', w: 'pail', d: 'ladle' }[B.m], ink());
+  if (k === 'kiln' && !on) return S.ray.intersectObject(P.gate, true).length ? cursor('gate') : cursor('log'); return on ? (setups.kiln.g === 'air' ? 'ew-resize' : 'grabbing') : 'grab';
+}
+let hotT = 0; S.canvas.addEventListener('pointermove', e => { if (grab) { S.canvas.style.cursor = grab.hit ? toolCur(1) : 'move'; return; } if (e.pointerType === 'touch' || performance.now() - hotT < 60 || stage === 'home') return; hotT = performance.now(); S.aim(e); const wide = stage === 'wheel' && G.ws > 1 && W.m === 'draw', on = wide || (tool.hot ? tool.hot() : tool.on && hitPot(['wheel', 'trim', 'hand', 'paint', 'over', 'layer'].includes(stage) ? [part] : KEYS)); S.canvas.style.cursor = on ? toolCur(0) : ''; });
 // 글쇠판: 그림판에 초점을 두고 스페이스로 같은 동작을 한다
 S.canvas.tabIndex = 0; S.canvas.setAttribute('aria-label', '작업대. 스페이스를 누르고 있으면 이 단계의 손동작을 합니다'); S.canvas.addEventListener('keydown', e => { if (e.key !== ' ') return; e.preventDefault(); A.wake(); const k = setups[stage]?.key; if (typeof k === 'function') { if (!e.repeat) k(); } else if (k) held = k; }); S.canvas.addEventListener('keyup', () => { held = null; });
 

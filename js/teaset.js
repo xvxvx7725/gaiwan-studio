@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, hex } from './data.js';
 import { TEAS } from './teas.js';
+import { Drift, table, pool } from './float.js';
 import { tea, shot } from './scene.js';
 import * as X from './mats.js';
 const glazeM = new THREE.MeshPhysicalMaterial({ color: '#f1f2ee', roughness: .2, clearcoat: 1, clearcoatRoughness: .06, side: 2 }); // 얇은 백자는 제 그림자를 받지 않는다(가장자리에 점선이 생긴다)
@@ -63,8 +64,9 @@ export class Liquid {
     this.tint.renderOrder = 2; this.film.renderOrder = 3; this.o = group(this.tint, this.film); for (const m of [this.tint, this.film]) m.frustumCulled = false;
   }
   // ring: 가장자리 반지름들(또는 하나), deep: 깊이 0~1, k: 진하기, wave: 물결
-  set(y, ring, c, k, deep, wave = 0, t = 0) {
-    const p = this.g.attributes.position, q = this.g.attributes.color, rgb = hex(c).map(v => Math.max(v, 4) / 255), dark = 1 + .95 * (1 - (rgb[0] + rgb[1] * 2 + rgb[2]) / 4), put = (i, x, z, f) => { p.setXYZ(i, x, wave * Math.sin(f * 15 - t * 13) * (1 - f * .8), z); const e = k * dark * (deep * (.38 + .62 * (1 - f ** 6))); col.setRGB(rgb[0] ** e, rgb[1] ** e, rgb[2] ** e, THREE.SRGBColorSpace); q.setXYZ(i, col.r, col.g, col.b); };
+  // cx·slope: 기울어진 잔에서 물의 가운데와 기울기, jx·jz: 물결이 퍼져 나오는 자리
+  set(y, ring, c, k, deep, wave = 0, t = 0, { cx = 0, slope = 0, jx = 0, jz = 0 } = {}) {
+    const p = this.g.attributes.position, q = this.g.attributes.color, rgb = hex(c).map(v => Math.max(v, 4) / 255), dark = 1 + .95 * (1 - (rgb[0] + rgb[1] * 2 + rgb[2]) / 4), put = (i, x, z, f) => { const d = Math.hypot(x - jx, z - jz); p.setXYZ(i, x + cx, slope * (x + cx) + wave * Math.sin(d * 4.2 - t * 17) * Math.exp(-d * .38), z); const e = k * dark * (deep * (.38 + .62 * (1 - f ** 6))); col.setRGB(rgb[0] ** e, rgb[1] ** e, rgb[2] ** e, THREE.SRGBColorSpace); q.setXYZ(i, col.r, col.g, col.b); };
     put(0, 0, 0, 0); for (let r = 1; r <= RINGS; r++) for (let i = 0; i < SEG; i++) { const f = r / RINGS, R = (ring.length ? ring[i] : ring) * f, a = i / SEG * TAU; put(1 + (r - 1) * SEG + i, Math.cos(a) * R, Math.sin(a) * R, f); }
     p.needsUpdate = q.needsUpdate = true; this.g.computeVertexNormals(); this.o.position.y = y;
   }
@@ -72,20 +74,23 @@ export class Liquid {
 
 // ── 개완 안: 잎과 찻물 ──
 export const cupSet = new THREE.Group(), liquor = new Liquid(); const dryIn = new Leaves(.82), wetIn = new Leaves(.42); cupSet.add(dryIn.m, wetIn.m, liquor.o);
-// put: 담긴 정도, y: 수면(물이 없으면 바닥), soak: 풀린 정도 0~1, sink: 가라앉은 정도 0~1, R(y): 그 높이의 안쪽 반지름
-export function cupLeaves({ k, g, put, floor, y, soak, sink, R, t, stir, scale }) {
-  const T = TEAS[k], n = countOf(k, g), wetGeo = T.open === 'flower' ? 'flower' : T.open, water = y - floor > .25, lay = (T.shape === 'ball' || T.shape === 'pearl' ? .5 : .22) * scale; let hide = 0;
-  for (let i = 0; i < n; i++) {
-    const [a, r, q, s, w, h] = seeds[i], f = clamp((put * 1.35 - i / n) / .35), spin = t * (.05 + stir * .8) * (s > .5 ? 1 : .7); if (f <= 0) { dryIn.set(i, 0, floor, 0, 0, 0, 0, 0); wetIn.set(i, 0, floor, 0, 0, 0, 0, 0); hide++; continue; }
-    const pile = floor + .16 + (i / n) * lay * Math.min(5, n / 14), low = Math.min(pile + soak * s * 1.1 * scale, Math.max(pile, y - .15)), dn = smooth(s * .55, s * .55 + .45, sink); let Y = water ? lerp(y - .06, low, dn) : low; const Lh = 1.05 * scale; let rx = Math.sin(w) * .5 * (water ? .5 + dn * .5 : 1), rz = Math.cos(w) * .5 * (water ? .5 + dn * .5 : 1);
-    if (T.up && water && y - floor > Lh * 1.6) { const bob = .5 + .5 * Math.sin(t * .5 + w); const top = s > .4 + .5 * sink; Y = top ? y - Lh * (.95 + .5 * bob * soak) : lerp(floor + Lh, y - Lh * 1.3, (1 - sink) * bob * .8); rz = Math.PI / 2 + Math.sin(t * .7 + w) * .12; rx = 0; }
-    const rr = Math.max(.1, R(clamp(Y, floor, Math.max(y, floor + .3))) - (T.up ? .5 : .95) * scale) * r * (water ? 1 : .8), A = a + spin; if (f < 1) Y += (1 - f * f) * 5;
-    const x = Math.cos(A) * rr, z = Math.sin(A) * rr, o = clamp(soak * 1.5 - s * .5);
-    dryIn.set(i, x, Y, z, rx, q + spin * .6, rz, scale * (o < 1 ? 1 - smooth(.25, .75, o) : 0)); wetIn.set(i, x, Y, z, rx, q + spin * .6, rz, scale * lerp(.55, 1, o) * smooth(.15, .6, o));
-  }
-  dryIn.done(n); wetIn.done(n); if (wetIn.k !== k) { wetIn.k = k; wetIn.dress(wetGeo === 'flower' ? 'bloomed' : wetGeo, T.wet); } if (dryIn.k !== k) { dryIn.k = k; dryIn.dress(T.shape, T.dry); }
+const HALF = { flat: .9, fine: .75, strip: 1.1, curl: .6, needle: .9, leafy: 1.05, nub: .5, flower: 1.05 }, drift = new Drift(MAX); export const calmLeaves = () => { drift.reset(); foam.forEach(f => { f.l = 0; }); };
+// 따를 때 이는 거품. 뚜껑으로 밀면 한쪽으로 걷힌다
+const foamM = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, 1.5), new THREE.MeshPhysicalMaterial({ color: '#fffdf2', roughness: .08, transparent: true, opacity: .42, depthWrite: false, clearcoat: 1 }), 54), foam = Array.from({ length: 54 }, () => ({ x: 0, z: 0, s: 0, l: 0 })); foamM.frustumCulled = false; foamM.renderOrder = 4; cupSet.add(foamM); let foamI = 0, foamT = 0;
+function froth(dt, { lvl, slope, B, jet, brush, w, out }) {
+  if (jet) { foamT += dt; while (foamT > .05) { foamT -= .05; const f = foam[foamI++ % foam.length], a = Math.random() * TAU; Object.assign(f, { x: jet.x + Math.cos(a) * .9, z: jet.z + Math.sin(a) * .9, s: .06 + Math.random() ** 2 * .17, l: 2.5 + Math.random() * 6 }); } }
+  foam.forEach((f, i) => { f.l -= dt * (out ? 4 : 1); if (lvl == null || f.l <= 0) { o3.scale.setScalar(0); o3.updateMatrix(); foamM.setMatrixAt(i, o3.matrix); return; } const R = B.at(lvl) - .12, r = Math.hypot(f.x, f.z) || .01, x = f.x; f.x += (-f.z * w * .8 + x / r * .5) * dt; f.z += (x * w * .8 + f.z / r * .5) * dt; if (brush && Math.abs(f.x - brush.x) < 1.4) f.x += brush.v * dt; const q = Math.hypot(f.x, f.z); if (q > R) { f.x *= R / q; f.z *= R / q; } o3.position.set(f.x, lvl + slope * f.x - .02, f.z); o3.rotation.set(0, 0, 0); o3.scale.setScalar(f.s * Math.min(1, f.l * 2)); o3.updateMatrix(); foamM.setMatrixAt(i, o3.matrix); }); foamM.instanceMatrix.needsUpdate = true;
 }
-
+// 담긴 정도 put, 수면 lvl(없으면 null), 풀린 정도 soak 0~1. 나머지는 float.js의 step과 같다
+export function cupLeaves(o) {
+  const { k, g, soak, scale, dt } = o, T = TEAS[k], n = countOf(k, g), geo = T.open === 'flower' ? 'bloomed' : T.open, round = T.shape === 'ball' || T.shape === 'pearl'; if (o.put <= 0) drift.reset(); else drift.step(dt, { ...o, n, seeds, up: T.up, heavy: round && soak < .5, size: scale, half: round ? lerp(.45, 1.15, soak) : HALF[T.shape] || .85, gap: round ? lerp(.85, 1.25, soak) : T.shape === 'flower' ? 1.5 : lerp(.72, .95, soak) }); froth(dt, { ...o, w: drift.w });
+  for (let i = 0; i < n; i++) {
+    if (!drift.on[i]) { dryIn.set(i, 0, -9, 0, 0, 0, 0, 0); wetIn.set(i, 0, -9, 0, 0, 0, 0, 0); continue; }
+    const [, , q, s, w] = seeds[i], j = i * 3, tu = drift.tum[i], ph = drift.ph[i], op = clamp(soak * 1.5 - s * .5); let rx = Math.sin(w) * .32 + Math.sin(ph + q) * tu * 1.3, rz = Math.cos(w) * .26 + Math.cos(ph * .8 + w) * tu * 1.3; if (T.up) { const st = drift.sub[i] * smooth(.1, .5, soak); rz = lerp(rz, Math.PI / 2 + Math.sin(ph * .5 + w) * .22, st); rx *= 1 - st; }
+    const ry = q + drift.yaw[i], x = drift.p[j], y = drift.p[j + 1], z = drift.p[j + 2]; dryIn.set(i, x, y, z, rx, ry, rz, scale * (op < 1 ? 1 - smooth(.25, .75, op) : 0)); wetIn.set(i, x, y, z, rx, ry, rz, scale * lerp(.55, 1, op) * smooth(.15, .6, op));
+  }
+  dryIn.done(n); wetIn.done(n); if (wetIn.k !== k) { wetIn.k = k; wetIn.dress(geo, T.wet); } if (dryIn.k !== k) { dryIn.k = k; dryIn.dress(T.shape, T.dry); }
+}
 // ── 차하 ── 한쪽이 좁아 잎을 흘려 넣는 백자 접시
 
 const boat = (u, v) => { const w = 2.05 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 2.6) * .86)) * (1 - .34 * smooth(-.2, 1, u)); return [u * 3.9, .1 + 1.15 * v * v * (1 - .2 * u) + .55 * Math.pow(Math.max(0, -u), 3), v * w]; };
@@ -100,23 +105,34 @@ export const loadDish = (k, g, put) => { if (dishL.k !== k) { dishL.k = k; dishL
 const glassFilm = new THREE.MeshPhysicalMaterial({ color: '#000000', roughness: .04, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: 0, envMapIntensity: .55 });
 const glassEdge = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, vertexShader: 'varying vec3 n,e; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,e; void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(e))),2.6); gl_FragColor=vec4(mix(vec3(.88,.95,.96),vec3(.34,.42,.44),f),.05+f*.62); }' });
 const glass = (g, x = 0, y = 0, z = 0) => { const a = new THREE.Mesh(g, glassEdge), b = new THREE.Mesh(g, glassFilm); a.renderOrder = 5; b.renderOrder = 6; const q = group(a, b); q.position.set(x, y, z); return q; };
-export const P0 = V3(11.6, -.05, 3.2), PH = 5.6; const potGeo = (() => { const g = new THREE.LatheGeometry(X.round([[0, .12], [2.1, .1], [2.62, .4], [2.78, 1.4], [2.62, 3.6], [2.66, 5], [2.95, 6.1]]), 64), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = smooth(4.4, 6.1, y) * Math.exp(-a * a * 7); p.setXYZ(i, x + k * .95, y + k * .22, z * (1 - k * .35)); } g.computeVertexNormals(); return g; })();
-const handle = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-2.55, 5, 0), V3(-3.7, 5.3, 0), V3(-4.35, 4.1, 0), V3(-4.05, 2.4, 0), V3(-2.7, 1.5, 0)]), 36, .22, 12).rotateY(-2.2);
-const teaM = new THREE.MeshPhysicalMaterial({ roughness: .06, transparent: true, opacity: .82, depthWrite: false }), body = new THREE.Mesh(new THREE.CylinderGeometry(2.56, 2.5, 1, 56, 1, true).translate(0, .5, 0), teaM), pTop = new THREE.Mesh(new THREE.CircleGeometry(2.56, 56).rotateX(-Math.PI / 2), teaM.clone()), base = new THREE.Mesh(new THREE.CircleGeometry(2.5, 56).rotateX(-Math.PI / 2), teaM); body.renderOrder = 3; pTop.renderOrder = 4; base.position.y = .32;
-export const pitcher = group(glass(potGeo), glass(handle), body, pTop, base); pitcher.position.copy(P0); const pitShade = shade(9.5); pitShade.position.set(P0.x, -.03, P0.z); tea.add(pitcher, pitShade);
-// 찻물을 지나온 햇빛이 상에 떨어진 자리
+// 입술은 둥글게 말려 있고, 한쪽이 부리처럼 넓게 빠져나온다
+export const P0 = V3(11.6, -.05, 3.2), LIPX = 3.62, LIPY = 6.24; const beak = (x, y, z) => { const a = Math.atan2(z, x), k = smooth(3.9, 6.1, y) * Math.exp(-a * a * 4.2); return [x + k * .8, y + k * .16, z * (1 - k * .2)]; };
+const potGeo = (() => { const g = new THREE.LatheGeometry(X.round([[0, .12], [2.1, .1], [2.62, .4], [2.78, 1.4], [2.62, 3.6], [2.62, 5], [2.82, 6.1]]), 96), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...beak(p.getX(i), p.getY(i), p.getZ(i))); g.computeVertexNormals(); return g; })();
+const lipGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 72 }, (_, i) => V3(...beak(Math.cos(i / 72 * TAU) * 2.83, 6.1, Math.sin(i / 72 * TAU) * 2.83))), true), 144, .1, 10, true);
+// 손잡이는 부리 반대쪽에 붙는다. 두 끝은 몸통에 녹아 붙은 듯 넓어진다
+const handle = (() => { const c = new THREE.CatmullRomCurve3([V3(-2.62, 5.1, 0), V3(-3.3, 5.35, 0), V3(-4.15, 4.9, 0), V3(-4.4, 3.7, 0), V3(-3.95, 2.45, 0), V3(-3.2, 1.85, 0), V3(-2.7, 1.8, 0)]), N = 48, S = 14, g = new THREE.TubeGeometry(c, N, 1, S), p = g.attributes.position; for (let i = 0; i <= N; i++) { const o = c.getPointAt(i / N), e = Math.min(i, N - i) / N, r = (.2 + .07 * Math.exp(-((e / .06) ** 2))) * Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, e / .035)) ** 2)); for (let j = 0; j <= S; j++) { const q = i * (S + 1) + j; p.setXYZ(q, o.x + (p.getX(q) - o.x) * r, o.y + (p.getY(q) - o.y) * r, o.z + (p.getZ(q) - o.z) * r); } } g.computeVertexNormals(); return g.rotateY(-.45); })();
+const teaM = new THREE.MeshPhysicalMaterial({ roughness: .06, transparent: true, opacity: .82, depthWrite: false }), body = new THREE.Mesh(new THREE.CylinderGeometry(2.54, 2.5, 1, 56, 1, true), teaM), pTop = new THREE.Mesh(new THREE.CircleGeometry(2.54, 56).rotateX(-Math.PI / 2), teaM.clone()), base = new THREE.Mesh(new THREE.CircleGeometry(2.5, 56).rotateX(-Math.PI / 2), teaM); body.renderOrder = 3; pTop.renderOrder = 4; base.position.y = .32; pTop.material.side = 2; pTop.frustumCulled = body.frustumCulled = false; const bodyTop = [...Array(body.geometry.attributes.position.count).keys()].filter(i => body.geometry.attributes.position.getY(i) > 0);
+{ const p = body.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, .32); }
+export const pitcher = group(glass(potGeo), glass(lipGeo), glass(handle), body, pTop, base); pitcher.position.copy(P0); const pitShade = shade(9.5); pitShade.position.set(P0.x, -.03, P0.z); tea.add(pitcher, pitShade);
+// 기울여도 물은 수평을 지킨다
+function level(h) { const s = Math.min(3, Math.tan(Math.min(1.25, -pitcher.rotation.z))), y0 = Math.min(.32 + h, LIPY - .1 - s * 2.54), f = x => clamp(y0 + s * x, .34, 5.95), a = body.geometry.attributes.position, b = pTop.geometry.attributes.position; for (const i of bodyTop) a.setY(i, f(a.getX(i))); for (let i = 0; i < b.count; i++) b.setY(i, f(b.getX(i))); a.needsUpdate = b.needsUpdate = true; pTop.geometry.computeVertexNormals(); }
+// 남은 양에 맞춰, 찻물이 부리에 닿을 만큼만 기울인다
+export const pitchTilt = fill => -Math.atan((LIPY + .1 - .32 - fill * 4.5) / 2.7);// 찻물을 지나온 햇빛이 상에 떨어진 자리
 const glowSpot = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 5.6), new THREE.MeshBasicMaterial({ map: radial([[0, 'rgba(255,255,255,1)'], [.35, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); glowSpot.rotation.set(-Math.PI / 2, 0, .68); glowSpot.position.set(P0.x + 3.6, .02, P0.z - 2.9); glowSpot.renderOrder = 2; tea.add(glowSpot);
-export function pitcherTea(fill, c, k) { const e = clamp(k, .08, 2.2), rgb = hex(c).map(v => (v / 255) ** (e * 1.05)); for (const m of [teaM, pTop.material]) { m.color.setRGB(...rgb, THREE.SRGBColorSpace); m.emissive.copy(m.color); m.emissiveIntensity = .2; m.opacity = lerp(.45, .86, clamp(e)); } pTop.material.opacity = Math.min(.95, teaM.opacity + .06); const h = fill * 4.5; body.visible = pTop.visible = base.visible = fill > .015; body.scale.y = Math.max(.01, h); body.position.y = .32; pTop.position.y = .32 + h; glowSpot.material.color.copy(teaM.color); glowSpot.material.opacity = clamp(fill) * .5 * (pitcher.position.distanceTo(P0) < .5 ? 1 : 0); }
+export function pitcherTea(fill, c, k) { const e = clamp(k, .08, 2.2), rgb = hex(c).map(v => (v / 255) ** (e * 1.05)); for (const m of [teaM, pTop.material]) { m.color.setRGB(...rgb, THREE.SRGBColorSpace); m.emissive.copy(m.color); m.emissiveIntensity = .2; m.opacity = lerp(.45, .86, clamp(e)); } pTop.material.opacity = Math.min(.95, teaM.opacity + .06); const h = fill * 4.5; body.visible = pTop.visible = base.visible = fill > .015; level(h); glowSpot.material.color.copy(teaM.color); glowSpot.material.opacity = clamp(fill) * .5 * (pitcher.position.distanceTo(P0) < .5 ? 1 : 0); }
 
 // ── 찻잔 두 개 ──
 const cupProf = [[0, .3], [1.15, .3], [1.2, 0], [1.42, 0], [1.5, .45], [2.35, 1.35], [2.72, 2.75], [2.6, 2.78], [2.2, 1.5], [1.2, .72], [0, .62]];
 export const cups = [[5.6, 11.6], [12.2, 11.2]].map(([x, z]) => { const L = new Liquid(), g = group(lathe(cupProf, glazeM), L.o), s = shade(8); g.position.set(x, -.05, z); s.position.set(x, -.03, z); tea.add(g, s); return { g, L, home: V3(x, -.05, z), lv: 0, sip: 0, k: 1 }; });
-export function cupTea(q, c, t) { q.L.o.visible = q.lv > .03; if (q.lv > .03) { const y = lerp(.72, 2.35, q.lv); q.L.set(y, lerp(1.3, 2.5, Math.pow(q.lv, .55)), c, q.k * 1.1, .5 + q.lv * .6, 0, t); } }
+const cupB = table(y => y < .72 ? 1.2 : y < 1.5 ? lerp(1.2, 2.2, (y - .72) / .78) : lerp(2.2, 2.6, (y - 1.5) / 1.28), .64, 2.76); export const cupLvl = lv => lerp(.72, 2.35, lv);
+// 마시려고 기울이면 찻물이 입술 쪽으로 흘러 줄어든다
+export function cupTea(q, c, t) { const a = q.g.rotation.x; let see = q.lv > .03; if (see && a > .02) { const s = Math.min(3, Math.tan(a)), y = Math.min(cupLvl(q.lv), 2.74 - 2.56 * s), w = pool(cupB, y, s); q.L.o.rotation.y = -Math.PI / 2; see = !!w; if (w) q.L.set(y, w.ring, c, q.k * 1.1, .3 + q.lv * .6, 0, t, { cx: w.cx, slope: s }); } else if (see) { q.L.o.rotation.y = 0; const y = cupLvl(q.lv); q.L.set(y, cupB.at(y) * .99, c, q.k * 1.1, .5 + q.lv * .6, q.pour ? .05 : 0, t); } q.L.o.visible = see; }
 
 // ── 물줄기 ──
-export const stream = new THREE.Mesh(new THREE.CylinderGeometry(.17, .1, 1, 12).translate(0, -.5, 0), new THREE.MeshPhysicalMaterial({ roughness: .04, transparent: true, opacity: .75 })); stream.visible = false; tea.add(stream);
-export const flow = (x, y, z, h, w, c, clear) => { stream.visible = h > .05; stream.position.set(x, y, z); stream.scale.set(w, h, w); stream.material.color.set(c); stream.material.opacity = clear ? .42 : .8; };
-
+// 처음엔 굵고 떨어질수록 가늘어지며, 앞으로 휘어 떨어진다
+const SN = 26, SS = 12, GR = 60, sg = new THREE.CylinderGeometry(1, 1, 1, SS, SN, true); export const stream = new THREE.Mesh(sg, new THREE.MeshPhysicalMaterial({ roughness: .03, transparent: true, opacity: .75, clearcoat: 1, depthWrite: false })); stream.visible = false; stream.frustumCulled = false; stream.renderOrder = 7; tea.add(stream);
+export const drift3 = (h, v) => v * Math.sqrt(2 * Math.max(0, h) / GR); // 떨어지는 동안 앞으로 나아간 거리
+export const flow = (x, y, z, h, w, c, clear, v = 2, t = 0) => { stream.visible = h > .05; if (!stream.visible) return; const p = sg.attributes.position, T = Math.sqrt(2 * h / GR), at = new THREE.Vector3(), d = new THREE.Vector3(); for (let i = 0; i <= SN; i++) { const s = i / SN * T; at.set(x + v * s, y - GR * s * s / 2, z); d.set(v, -GR * s, 0).normalize(); const fall = y - at.y, r = w * .21 * Math.pow(1 + fall * .55, -.34) * (1 + .1 * Math.sin(fall * 5.5 - t * 34) * Math.min(1, fall * .4)); for (let j = 0; j <= SS; j++) { const a = j / SS * TAU, n = Math.cos(a) * r; p.setXYZ(i * (SS + 1) + j, at.x - d.y * n, at.y + d.x * n, at.z + Math.sin(a) * r); } } p.needsUpdate = true; sg.computeVertexNormals(); stream.material.color.set(c); stream.material.opacity = clear ? .46 : .82; };
 // ── 화로와 숯불, 뒤쪽의 매화와 차통 ──
 const clayM = X.surf(X.grit, { color: '#a4583c', bump: 1.4, rx: 2 }), emberM = new THREE.MeshBasicMaterial({ color: '#ff7a2a' }), stove = group(lathe([[0, 0], [2.6, 0], [2.9, .5], [2.7, 1.2], [3.15, 2.6], [3.1, 3.3], [2.75, 3.3], [2.5, 1.9], [0, 1.6]], clayM), shade(12)); export const STOVE = V3(-11.6, -.05, -10.4);
 stove.position.copy(STOVE); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 1.5 * Math.sqrt(i / 9) : 0; const q = mesh(new THREE.DodecahedronGeometry(.62, 0), i % 3 ? emberM : std('#241c18', .9), Math.cos(a) * r, 2.1 + (i % 2) * .2, Math.sin(a) * r, 0); q.rotation.set(i, i * 2, 0); stove.add(q); } for (let i = 0; i < 3; i++) stove.add(mesh(new RoundedBoxGeometry(.7, .7, .7, 2, .15), clayM, Math.cos(i * TAU / 3 + .5) * 2.7, 3.4, Math.sin(i * TAU / 3 + .5) * 2.7)); const mouth = mesh(new THREE.CircleGeometry(.75, 20), emberM, .55, 1.05, 2.83, 0); mouth.rotation.set(-.1, .2, 0); stove.add(mouth); const ember = new THREE.PointLight('#ff8a3a', 14, 12, 1.6); ember.position.set(0, 3.4, 1.6); stove.add(ember); tea.add(stove);

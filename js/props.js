@@ -13,7 +13,7 @@ const sponge = group(mesh(new THREE.SphereGeometry(1, 24, 16).scale(1.15, .8, .5
 const kit = { knife: loopTool, fan, sponge }, held = {}; for (const [k, m] of Object.entries(kit)) { const g = new THREE.Group(); g.add(m); g.visible = false; scene.add(g); held[k] = g; }
 const dir = V3(); let sway = 0;
 export function wield(name, p, moved = 0) { for (const k in held) held[k].visible = k === name; const g = held[name]; if (!g) return; sway += moved * .03; camera.getWorldDirection(dir); g.position.copy(p).addScaledVector(dir, -.7); g.quaternion.copy(camera.quaternion); if (name === 'fan') g.rotateY(Math.sin(sway) * .7); if (name === 'sponge') g.rotateZ(Math.sin(sway) * .25); }
-export const drop = () => { for (const k in held) held[k].visible = false; };
+export const busy = () => Object.values(held).some(g => g.visible); export const drop = () => { for (const k in held) held[k].visible = false; };
 
 // ── 가마 앞: 아궁이, 장작더미, 바람막이 ──
 const bark = X.surf(X.bark, { rx: 1, ry: 1, bump: 6 }), cutw = X.surf(X.cutEnd, { bump: 1.5 }), logGeo = (() => { const g = new THREE.CylinderGeometry(.88, .96, 6, 22, 5), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), t = Math.atan2(z, x), k = 1 + .07 * Math.sin(t * 3 + 1) + .05 * Math.sin(t * 5 + a.getY(i) * .5); a.setX(i, x * k); a.setZ(i, z * k); } g.computeVertexNormals(); return g.rotateX(Math.PI / 2); })(), mats = [bark, cutw, cutw];
@@ -33,5 +33,10 @@ export const clearLogs = () => { for (const f of flying) scene.remove(f.m); flyi
 
 // ── 주전자. 원점은 바닥 가운데, 주둥이는 +x ──
 const cast = X.surf(X.iron, { rx: 4, ry: 2, bump: 2.2, metalnessMap: 1, metalness: .8, color: '#8f8f90' }), prof = [new THREE.Vector2(0, 0), ...new THREE.SplineCurve([[2.4, 0], [3.1, .8], [3.3, 2], [2.8, 3.3], [1.5, 3.9], [0, 4]].map(a => new THREE.Vector2(...a))).getPoints(30)];
-export const kettle = group(mesh(new THREE.LatheGeometry(prof, 44), cast), mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(2.7, 1.4, 0), V3(3.7, 2, 0), V3(3.9, 3, 0), V3(4.5, 3.7, 0)]), 20, .36, 12), cast), mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-2.2, 3.3, 0), V3(-2, 5.6, 0), V3(0, 6.5, 0), V3(2, 5.6, 0), V3(2.1, 3.4, 0)]), 30, .22, 10), wood), mesh(new THREE.SphereGeometry(.45, 18, 14), wood, 0, 4.3, 0)); tea.add(kettle);
-export const K0 = V3(-11.6, 3.7, -10.4), POUR = 12.2, tipAt = { x: 5.8, y: .5 };
+// 주둥이: 벽 두께가 있고 끝이 살짝 벌어진 관. 안쪽까지 막힘없이 이어진다
+const SP = new THREE.CatmullRomCurve3([V3(2.5, 1.2, 0), V3(3.7, 1.75, 0), V3(4.15, 2.9, 0), V3(4.95, 3.9, 0)]), TILT = .95, LIP = .27;
+const spout = (() => { const rows = [], M = 26, S = 24, ring = (t, r) => rows.push([SP.getPointAt(t), SP.getTangentAt(t), r]), R = t => lerp(.72, .36, Math.pow(t, .7)) + .07 * Math.max(0, (t - .88) / .12) ** 2; for (let i = 0; i <= M; i++) ring(i / M, R(i / M)); ring(1, .38); ring(.995, LIP + .02); for (let i = 0; i <= 10; i++) ring(.99 - i * .06, LIP - i * .004); ring(.39, .001);
+  const p = [], uv = [], ix = []; rows.forEach(([c, t, r], i) => { for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2, n = Math.cos(a) * r; p.push(c.x - t.y * n, c.y + t.x * n, Math.sin(a) * r); uv.push(j / S, i / rows.length * 1.5); } }); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = cast.clone(); m.side = 2; return mesh(g, m); })();
+export const kettle = group(mesh(new THREE.LatheGeometry(prof, 44), cast), spout, mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-2.2, 3.3, 0), V3(-2, 5.6, 0), V3(0, 6.5, 0), V3(2, 5.6, 0), V3(2.1, 3.4, 0)]), 30, .22, 10), wood), mesh(new THREE.SphereGeometry(.45, 18, 14), wood, 0, 4.3, 0)); tea.add(kettle);
+export const K0 = V3(-11.6, 3.7, -10.4), POUR = 12.6, KT = TILT, tipAt = (() => { const e = SP.getPointAt(1), t = SP.getTangentAt(1), x = e.x + t.y * LIP, y = e.y - t.x * LIP; return { x: x * Math.cos(TILT) + y * Math.sin(TILT), y: y * Math.cos(TILT) - x * Math.sin(TILT) }; })(); // 기울였을 때 물이 떨어지는 아랫입술
