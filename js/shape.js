@@ -33,15 +33,26 @@ export function shaveAll(part, target = .27) { const nn = normals(part.P); part.
 export function inner(part) { const { P, t, f } = part, nn = normals(P), fl = f.h + Math.max(t[0], .13); let m = 0; return P.map((p, i) => [Math.max(.05, p[0] - nn[i][0] * t[i]), (m = Math.max(m, fl, f.h + p[1] - nn[i][1] * t[i]))]); }
 export const stats = part => { const I = inner(part), O = part.P, n = O.length; let v = 0; const top = lerp(I[0][1], I[n - 1][1], .9); for (let i = 1; i < n; i++) { const a = I[i - 1], b = I[i]; if (a[1] >= top) break; v += Math.PI * (a[0] ** 2 + a[0] * b[0] + b[0] ** 2) / 3 * (Math.min(b[1], top) - a[1]); }
   const T = part.t, avg = T.reduce((a, b) => a + b) / n, dev = Math.sqrt(T.reduce((a, b) => a + (b - avg) ** 2, 0) / n); return { ml: v * SHRINK ** 3, rim: O[n - 1][0], rimIn: I[n - 1][0], H: O[n - 1][1] + part.f.h, avg, even: clamp(1 - dev / avg * 1.6), min: Math.min(...T), flare: (O[n - 1][0] - O[n - 5][0]) / Math.hypot(O[n - 1][0] - O[n - 5][0], O[n - 1][1] - O[n - 5][1]), floor: I[0][1], top }; };
-export const fitLid = parts => { const k = stats(parts.bowl).rimIn * .93 / parts.lid.P[N - 1][0], p = parts.lid; p.P = p.P.map(q => [q[0] * k, q[1] * lerp(1, k, .5)]); p.f.r = Math.min(p.f.r, p.P[0][0]); }, lidGap = parts => parts.lid.P[N - 1][0] / stats(parts.bowl).rimIn;
-export const lidSay = q => q > 1.0 ? ['잔보다 커서 안으로 들어가지 않아요', 0] : q > .965 ? ['꽉 끼어서 여닫기 힘들어요', 0] : q > .86 ? ['잔 안에 쏙 얹혀요', 1] : q > .7 ? ['조금 작아 깊이 내려앉아요', 0] : ['너무 작아 잔에 빠져요', 0];
-
-// 조립했을 때 각 부분의 높이(굽기 전 cm)
-export function rest(parts) {
-  const S = stats(parts.saucer), B = stats(parts.bowl), I = inner(parts.bowl), L = parts.lid, R = L.P[N - 1][0], by = S.floor + .02; let y = B.H; if (R < B.rimIn) for (let i = N - 1; i > 0; i--) if (I[i - 1][0] <= R || i === 1) { const a = I[i - 1], b = I[i], q = clamp((R - a[0]) / (b[0] - a[0] || 1)); y = lerp(a[1], b[1], q); break; }
-  const lh = L.P[N - 1][1] + L.f.h; return { bowl: by, lid: by + y + lh, lidRim: y, lidH: lh, saucer: 0 };
+// ── 뚜껑과 잔 ── 손으로 주물러 늘어난 만큼(둘레 평균)도 크기에 넣는다
+const puff = (part, q) => { if (!part.D) return 0; let s = 0; for (let k = 0; k < 12; k++) s += sample(part.D.r, k / 12, q); return s / 12 * smooth(0, .22, q); };
+function mouth(parts) { const { bowl: b, lid: l } = parts, I = inner(b).map((p, i) => [p[0] + puff(b, i / (N - 1)), p[1]]), H = b.P[N - 1][1] + b.f.h, inR = I[N - 1][0], outR = b.P[N - 1][0] + puff(b, 1), lh = l.P[N - 1][1] + l.f.h;
+  return { I, H, inR, outR, lh, R: l.P[N - 1][0] + puff(l, 1), over: H - drop(I, H, inR * .955) > clamp(H * .3, 1, 2.2) }; } // over: 입이 오므라들거나 곧아서 안에 얹을 턱이 없는 잔
+// 반지름 R인 뚜껑이 걸리는 높이
+function drop(I, H, R) { if (R >= I[N - 1][0]) return H; for (let i = N - 1; i > 0; i--) if (I[i - 1][0] <= R || i === 1) { const a = I[i - 1], b = I[i], q = clamp((R - a[0]) / (b[0] - a[0] || 1)); return lerp(a[1], b[1], q); } }
+const sunk = (m, R = m.R) => R < m.inR && drop(m.I, m.H, R) + m.lh < m.H + .25;
+// q: 크기 비율, ok: 알맞음, no: 이대로는 개완이 되지 않는 까닭('big' | 'small')
+export function lidFit(parts) {
+  const m = mouth(parts), q = m.R / m.inR, o = m.R / m.outR, a = (say, ok, no = '') => ({ q: m.over ? o : q, over: m.over, say, ok, no });
+  if (m.over) return o > 1.22 ? a('잔 입보다 너무 커서 덜컹거려요', 0, 'big') : q >= 1 ? a('잔 입 위를 꼭 덮어요', 1) : sunk(m) || q <= .7 ? a('작아서 잔 속으로 빠져요', 0, 'small') : a('조금 작아 깊이 내려앉아요', 0);
+  return q > 1 ? a('잔보다 커서 안으로 들어가지 않아요', 0, 'big') : sunk(m) || q <= .7 ? a('작아서 잔 속으로 빠져요', 0, 'small') : q > .965 ? a('꽉 끼어서 여닫기 힘들어요', 0) : q > .86 ? a('잔 안에 쏙 얹혀요', 1) : a('조금 작아 깊이 내려앉아요', 0);
+}
+export function fitLid(parts) { const trim = .22; // 나중에 깎아 줄어들 몫까지 넉넉히 본다
+  const m = mouth(parts), p = parts.lid, R = m.over ? m.outR * 1.03 : m.inR * ([.93, .945, .96].find(k => !sunk(m, m.inR * k - trim)) || .96), k = Math.max(.35, R - puff(p, 1)) / p.P[N - 1][0];
+  p.P = p.P.map(q => [q[0] * k, q[1] * lerp(1, k, .5)]); p.f.r = Math.min(p.f.r, p.P[0][0]); const w = mouth(parts); if (sunk(w, w.R - trim)) p.f.h = clamp(w.H + .4 - drop(w.I, w.H, w.R - trim) - p.P[N - 1][1], p.f.h, 3); // 그래도 잠기면 손잡이를 높인다
 }
 
+// 조립했을 때 각 부분의 높이(굽기 전 cm)
+export function rest(parts) { const m = mouth(parts), by = stats(parts.saucer).floor + .02, y = drop(m.I, m.H, m.R); return { bowl: by, lid: by + y + m.lh, lidRim: y, lidH: m.lh, saucer: 0 }; }
 const SEG = 120;
 // fx: { warp, sag, open(0~1 물레에서 구멍 낸 정도), lump }
 export function build(part, key, { form = null, D = part.D, fx = {}, well = 0, seg = 0 } = {}) {

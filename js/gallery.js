@@ -1,5 +1,5 @@
 // 전시장 데이터. 화면은 모른다.
-//   gaiwans/<사람>            { items: [{ id, name, at }] }   목록만
+//   gaiwans/<사람>            { items: [{ id, name, at, score }] }   목록만
 //   gaiwans/<사람>/img/<id>   { img }                         사진은 볼 때만 받는다
 //   gaiwans/<사람>/body/<id>  { n, s }                      개완 입체(JSON). 길면 <id>.1, <id>.2 … 로 나눈다
 //   likes/<사람>            { keys: ["<사람>/<id>", …] }
@@ -18,7 +18,7 @@ const load = () => { if (mem) return mem; try { return JSON.parse(localStorage.g
 function store(a) { while (a.length > 90) a.shift(); for (;;) { try { localStorage.setItem(KEY, JSON.stringify(a)); mem = null; return true; } catch { const old = a.slice(0, -1).find(q => q.model); if (!old) { mem = a; return false; } delete old.model; } } }
 
 const WEB = 'https://mgwrxyjeqckairdgjqvu.supabase.co/rest/v1/rpc/gaiwan_', KEY_PUB = 'sb_publishable_BTCJ-62TvgmBAHgrsqB44g_LXT61gWp', ME = 'gaiwan-me-v1', UUID = /^[0-9a-f-]{36}$/;
-let web = null, token = '', asked = 0; const WHY = { too_many: '너무 많이 했어요. 한 시간 뒤에 다시 해주세요', person_full: `한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`, full: '전시장이 가득 찼어요', too_big: '그림이 너무 많아 올릴 수 없어요', gone: '전시에서 내려간 개완이에요', not_yours: '내가 올린 개완만 내릴 수 있어요' };
+let web = null, token = '', asked = 0; const WHY = { too_many: '너무 많이 했어요. 한 시간 뒤에 다시 해주세요', person_full: `한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`, full: '전시장이 가득 찼어요', too_big: '그림이 너무 많아 올릴 수 없어요', gone: '전시에서 내려간 개완이에요', not_yours: '내가 올린 것만 지울 수 있어요', empty: '댓글을 적어 주세요', no_link: '댓글에는 주소(링크)를 적을 수 없어요', again: '방금 같은 댓글을 남겼어요', talk_full: '이 개완에는 댓글을 더 달 수 없어요' };
 function whoAmI() { if (token) return; try { token = localStorage.getItem(ME) || ''; } catch {} if (/^[0-9a-f]{32}$/.test(token)) return; token = [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(ME, token); } catch {} }
 // 비밀값은 주소에 남지 않게 본문으로만 보낸다
 async function call(f, body, get) {
@@ -48,11 +48,12 @@ export async function init(onChange) {
   } catch { clearTimeout(slow); Object.assign(state, { mode: 'local', note: '공용 전시장에 연결하지 못했어요' }); changed(); }
 }
 
+const mark = v => v != null && Number.isFinite(+v) ? Math.min(100, Math.max(0, Math.round(+v))) : null;
 export function list() {
   const n = new Map(), mine = new Set(); for (const [who, d] of likes) for (const k of new Set(Array.isArray(d?.keys) ? d.keys : [])) { n.set(k, (n.get(k) || 0) + 1); if (who === state.uid) mine.add(k); }
-  const out = load().map(q => ({ ...q, key: 'local/' + q.id, local: true, mine: true, liked: !!q.like, likes: q.like ? 1 : 0 }));
-  for (const [who, d] of pots) for (const q of Array.isArray(d?.items) ? d.items : []) { if (!q || typeof q.id !== 'string' || !/^[\w-]{1,40}$/.test(q.id)) continue; const key = who + '/' + q.id; out.push({ key, id: q.id, who, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: who === state.uid, liked: mine.has(key), likes: n.get(key) || 0 }); }
-  for (const q of web || []) out.push({ key: 'web/' + q.id, id: q.id, web: true, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: !!q.mine, liked: !!q.liked, likes: Number(q.likes) || 0 });
+  const out = load().map(q => ({ ...q, key: 'local/' + q.id, local: true, mine: true, score: mark(q.score), liked: !!q.like, likes: q.like ? 1 : 0 }));
+  for (const [who, d] of pots) for (const q of Array.isArray(d?.items) ? d.items : []) { if (!q || typeof q.id !== 'string' || !/^[\w-]{1,40}$/.test(q.id)) continue; const key = who + '/' + q.id; out.push({ key, id: q.id, who, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: who === state.uid, score: mark(q.score), liked: mine.has(key), likes: n.get(key) || 0 }); }
+  for (const q of web || []) out.push({ key: 'web/' + q.id, id: q.id, web: true, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: !!q.mine, score: mark(q.score), talks: Number(q.talks) || 0, liked: !!q.liked, likes: Number(q.likes) || 0 });
   return out;
 }
 export function photo(it) {
@@ -69,12 +70,12 @@ async function edit(path, field, f) { const ref = db.doc(path), s = await ref.ge
 
 export const canShare = () => state.mode === 'shared' && state.write;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-export function add(name, img, model = null) {
-  if (!canShare()) { const a = load(); a.push({ id: newId(), name, img, ...(model && { model }), like: false, at: Date.now() }); const ok = store(a); changed(); return Promise.resolve(ok ? 'local' : 'memory'); }
-  if (web) return inOrder(async () => { await call('add', { token, name, img, model }); await refresh(); return 'shared'; });
-  return inOrder(async () => { const id = newId(), pic = db.doc(`gaiwans/${state.uid}/img/${id}`); if ((pots.get(state.uid)?.items?.length || 0) >= PER_PERSON) throw err(`한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`); const parts = model ? cut(model) : [], bod = parts.slice(0, 9).map((_, i) => db.doc(`gaiwans/${state.uid}/body/${id}${i ? '.' + i : ''}`)); try { await pic.set({ img }); if (parts.length < 10) for (let i = 0; i < parts.length; i++) await bod[i].set({ n: parts.length, s: parts[i] }); await edit('gaiwans/' + state.uid, 'items', a => [...a, { id, name, at: Date.now() }]); } catch (e) { for (const q of [pic, ...bod]) q.delete().catch(() => {}); throw e; } return 'shared'; });
+export function add(name, img, model = null, score = null) {
+  if (!canShare()) { const a = load(); a.push({ id: newId(), name, img, ...(model && { model }), score, like: false, at: Date.now() }); const ok = store(a); changed(); return Promise.resolve(ok ? 'local' : 'memory'); }
+  if (web) return inOrder(async () => { await call('add', { token, name, img, model, score }); await refresh(); return 'shared'; });
+  return inOrder(async () => { const id = newId(), pic = db.doc(`gaiwans/${state.uid}/img/${id}`); if ((pots.get(state.uid)?.items?.length || 0) >= PER_PERSON) throw err(`한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`); const parts = model ? cut(model) : [], bod = parts.slice(0, 9).map((_, i) => db.doc(`gaiwans/${state.uid}/body/${id}${i ? '.' + i : ''}`)); try { await pic.set({ img }); if (parts.length < 10) for (let i = 0; i < parts.length; i++) await bod[i].set({ n: parts.length, s: parts[i] }); await edit('gaiwans/' + state.uid, 'items', a => [...a, { id, name, at: Date.now(), score }]); } catch (e) { for (const q of [pic, ...bod]) q.delete().catch(() => {}); throw e; } return 'shared'; });
 }
-export async function share(it) { await add(it.name, it.img, it.model); store(load().filter(q => q.id !== it.id)); changed(); }
+export async function share(it) { await add(it.name, it.img, it.model, it.score ?? null); store(load().filter(q => q.id !== it.id)); changed(); }
 export const canRemove = it => it.local || (canShare() && (it.mine || state.owner));
 export function remove(it) {
   if (it.local) { store(load().filter(q => q.id !== it.id)); changed(); return Promise.resolve(); }
@@ -87,3 +88,7 @@ export function like(it, on) {
   if (it.web) return inOrder(async () => { const n = await call('like', { token, id: it.id, on }), q = web.find(q => q.id === it.id); if (q) Object.assign(q, { liked: on, likes: n }); changed(); });
   return inOrder(() => edit('likes/' + state.uid, 'keys', a => { a = a.filter(k => k !== it.key); return on ? [...a, it.key].slice(-1500) : a; }));
 }
+// 댓글은 공개 주소의 전시장에만 있다. 쓴 사람과 그 개완을 올린 사람이 지울 수 있다
+export const talks = async it => { const a = await call('talks', { token, id: it.id }); return (Array.isArray(a) ? a : []).map(q => ({ id: String(q.id), nick: String(q.nick || '손님'), body: String(q.body || ''), at: Number(q.at) || 0, maker: !!q.maker, can: !!q.can })); };
+const post = (it, nick, body) => inOrder(() => call('say', { token, id: it.id, nick, body })), unsay = id => inOrder(() => call('unsay', { token, id }));
+export { post as say, unsay };
