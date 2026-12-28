@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>나만의 개완 공방</title>
+<meta name="claude:search" content="브라우저에서 하는 3D 개완 만들기 게임(gaiwan pottery making game). 흙을 고르고 물레를 돌려 잔, 뚜껑, 받침을 빚는다. 옆선을 직접 그리거나 손으로 주무르고, 손잡이와 새 같은 장식을 붙이고, 내 색과 내 무늬로 그림을 그린다. 철, 구리, 코발트로 유약을 배합하고 가마의 불과 바람을 조절해 굽는다. 완성한 개완으로 차를 우리거나 함께 보는 전시장에 올린다. 창으로 빛이 드는 실제 도자기 공방처럼 꾸민 배경에 말리는 기물 선반, 전기 물레, 벽돌 장작가마가 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="흙을 고르고, 물레를 차고, 불을 때서 나만의 찻그릇 개완을 굽는 3D 도자기 공방 게임">
+<meta property="og:type" content="website">
+<meta property="og:title" content="나만의 개완 공방">
+<meta property="og:description" content="흙을 고르고, 물레를 차고, 불을 때서 나만의 찻그릇 개완을 굽는 3D 도자기 공방 게임">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body data-stage="home">
+<div id="stage"></div>
+
+<header id="top">
+  <button type="button" id="homeBtn" class="round" aria-label="처음 화면으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <ol id="steps" aria-label="만드는 순서"></ol>
+  <button type="button" id="bookBtn" class="round" aria-label="개완 도감"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.500-5-2-8-1.500V18c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V4.500C17 4 14 4.500 12 6zM12 6v13.500"/></svg></button>
+  <button type="button" id="music" class="round" aria-label="배경음악" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/><path class="mute" d="M3 3l18 18"/></svg></button>
+  <button type="button" id="sound" class="round" aria-label="효과음" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4zM16.500 9c1.500 2 1.500 4 0 6"/><path class="mute" d="M3 3l18 18"/></svg></button>
+</header>
+<div id="say" aria-live="polite"><h2 id="title"></h2><p id="hint"></p></div>
+<canvas id="cut" width="300" height="220" aria-label="그릇을 반으로 자른 모양" hidden></canvas>
+<section id="panel" aria-label="도구"></section>
+
+<main id="home">
+  <h1>나만의 개완 공방</h1>
+  <p>흙을 고르고, 물레를 차고, 불을 때서<br>세상에 하나뿐인 찻그릇을 구워요.</p>
+  <div>
+    <button type="button" id="start" class="main" disabled>흙을 꺼내는 중…</button>
+    <button type="button" id="resume" class="main" hidden>이어서 만들기</button>
+    <button type="button" id="openG">전시장</button>
+    <button type="button" id="openB">개완 도감</button>
+  </div>
+</main>
+
+<section id="gallery" hidden aria-label="개완 전시장">
+  <header><button type="button" id="gBack" class="round" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2>개완 전시장</h2><p id="count"></p></div><span class="seg"><button type="button" data-sort="new">최신순</button><button type="button" data-sort="like">인기순</button></span></header>
+  <div id="shelf"></div>
+</section>
+
+<dialog id="book" aria-label="개완 도감"><button type="button" class="round x" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>개완 도감</h2><p>게임의 규칙은 여기 적힌 조사 내용에서 가져왔어요.</p><div id="pages"></div></dialog>
+<dialog id="leave" aria-label="나가기"><h2>처음 화면으로 갈까요?</h2><p>만들던 개완은 이 브라우저에 남아 있어요.</p><div class="row"><button type="button" data-close>계속 만들기</button><button type="button" id="goHome" class="main">나가기</button></div></dialog>
+<dialog id="jump" aria-label="단계 고르기"><button type="button" class="round x" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>어디로 갈까요?</h2><p>순서대로 하지 않아도 돼요.</p><div id="jumps"></div></dialog>
+<div id="ghost" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V4.500a1.500 1.500 0 0 1 3 0V10l5.200 1c1.300.3 2 1.300 1.800 2.600l-.8 4.600A3.500 3.500 0 0 1 14.700 21H12c-1.200 0-2.200-.5-3-1.500L5 14.300c-.9-1.300.7-2.700 1.900-1.700L9 14z"/></svg></div>
+<div id="toast" role="status"></div>
+
+<script>addEventListener('error',e=>{const b=document.getElementById('start');if(b.disabled)b.textContent='3D를 불러오지 못했어요. 새로고침해 주세요'},true)</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
