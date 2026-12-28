@@ -1,7 +1,7 @@
 // 개완 한 벌의 상태. 저장·불러오기·검사와, 굽고 난 결과 계산.
 import { A, V, ADDS, FORMS, plain } from './free.js';
-import { CLAYS, GLAZES, PIGS, OVER, bestTemp, clamp, smooth, glazeName } from './data.js';
-import { KEYS, N, newPart, preset, fitLid, shaveAll, wheelT, stats, lidGap, lidSay } from './shape.js';
+import { CLAYS, GLAZES, PIGS, OVER, bestTemp, clamp, smooth } from './data.js';
+import { KEYS, N, newPart, preset, fitLid, shaveAll, wheelT, stats } from './shape.js';
 import { MOTIFS } from './paint.js';
 export const fresh = () => ({ v: 1, name: '', stage: 'clay', clay: { type: 'porcelain', kaolin: 35 }, air: 12, ws: 0, open: 0, wet: 1, parts: Object.fromEntries(KEYS.map(k => [k, newPart(k)])), form: Object.fromEntries(KEYS.map(k => [k, plain()])), add: [], str: [], gl: { ...pick(GLAZES[0]), none: false }, thick: 0, wiped: false, fire: null, last: null, stain: '', over: false });
 export const pick = ({ fe, cu, co, na }) => ({ fe, cu, co, na, hx: '' });
@@ -24,14 +24,5 @@ export function result(g) {
 }
 export const fxOf = g => { const r = result(g); return { warp: r.warp, sag: r.sag }; };
 export function lookOf(g, o = {}) { const f = g.fire, r = result(g), fired = !!f; return { clay: g.clay, wet: g.wet, stage: fired ? 'fired' : g.thick > .02 && !g.gl.none ? 'coat' : 'raw', R: f ? f.R : 1, glaze: g.gl, thick: g.gl.none ? 0 : g.thick, under: r.under, over: r.over, burnt: r.burnt, crack: r.crack, pin: r.pin, stain: g.stain, ...o }; }
-export function report(g) {
-  const f = g.fire, r = result(g), S = stats(g.parts.bowl), out = [], add = (t, ok = 1) => out.push([t, ok]), G = g.gl, base = G.none || g.thick < .05, more = g.str.some(s => s.L === 3 && !s.e), bare = base, zs = g.clay.type === 'zisha';
-  if (r.under > .35) add(`최고 ${Math.round(f.peak)}℃. 이 흙에 알맞은 ${r.best}℃보다 낮아 덜 익었어요. 겉이 뿌옇고 거칠어요.`, 0); else if (r.over > .3) add(`최고 ${Math.round(f.peak)}℃. ${r.best}℃를 넘겨 흙이 물러져 살짝 주저앉았어요.`, 0); else add(`최고 ${Math.round(f.peak)}℃. 이 흙에 알맞은 불로 단단하게 익었어요.`);
-  if (zs) add(f.R > .5 ? '환원불을 만나 붉은 자사가 검붉게 변했어요.' : '산화불 덕분에 자사의 붉은빛이 살아났어요.'); else if (G.hx && !bare) add('내가 고른 색이 유약에 그대로 녹았어요.'); else if (G.cu > .15 && !bare) add(f.R > .62 ? '환원불에서 구리가 붉은 진사로 피었어요.' : f.R > .3 ? '환원이 모자라 구리가 붉다 말고 탁해졌어요.' : '산소가 넉넉해서 구리가 초록으로 나왔어요.', f.R > .62 || f.R < .3); else if (G.fe >= .4 && G.fe <= 3 && !bare) add(f.R > .55 ? '환원불에서 철이 푸른 청자빛을 냈어요.' : '산화불이라 철이 누런빛으로 남았어요.'); else if (!bare && G.co > .4) add('코발트 유약이 센 불에도 짙푸른 색을 지켰어요.'); else if (!bare && G.fe > 3) add(G.fe < 7 ? '철이 넉넉해 꿀 같은 갈색으로 녹았어요.' : G.fe < 12 ? '철이 가득한 유약이 검게 녹고 얇은 입술만 갈색으로 남았어요.' : '유약이 다 품지 못한 철이 결정으로 돋았어요.'); else add(f.R > .55 ? '환원불이라 흰빛이 푸르스름하게 맑아요.' : '산화불이라 흰빛이 따뜻한 상아색이에요.');
-  if (g.str.some(s => s.L === 0 && s.c[0] === 'c') && !bare && G.fe <= 3 && G.co < .4 && G.cu < .15) add('거무스름하던 코발트가 파랗게 살아났어요.'); if (g.str.some(s => s.L === 1) && !bare) add('새긴 골에 유약이 고여 무늬가 떠올라요.');
-  if (r.crack > .3) add(f.quick ? '장석 많은 유약에 빠른 식힘이 더해져 잔금이 퍼졌어요.' : '식으면서 유약이 몸보다 더 줄어 잔금이 갔어요.'); if (r.pin > .1) add(g.air > 3 ? '꼬막밀기가 모자라 남은 공기가 작은 구멍을 냈어요.' : '처음에 불을 급히 올려 작은 구멍이 생겼어요.', 0); if (r.burnt > .2) add('바람을 너무 일찍 막아 그을음이 몸에 배었어요.', 0); if (!bare && !g.wiped) add('굽을 닦지 않아 가마 바닥에 붙었던 자국이 남았어요.', 0); if (!bare && g.thick > .72) add('유약이 두꺼워 아래로 흘러내렸어요.', 0); if (r.warp > .03) add('벽 두께가 고르지 않아 조금 휘었어요.', 0);
-  if (more) add('덧바른 유약이 바탕과 만나 나만의 경계가 생겼어요.'); if (KEYS.some(k => g.parts[k].D)) add('손으로 주무른 자국이 그대로 남았어요.'); if (g.add.length) add(`붙인 장식 ${g.add.reduce((a, q) => a + q.n, 0)}개가 단단히 붙었어요.`);
-  const [t, ok] = lidSay(lidGap(g.parts)); add('뚜껑은 ' + t + '.', ok); return { list: out, ml: Math.round(S.ml), rim: S.rim * 2 * .82, wall: S.avg * .82 * 10, name: base && more ? '덧바른 유약' : glazeName(bare ? { none: 1 } : G, f.R), r, S };
-}
 export function demo() { const g = fresh(); g.parts.bowl.P = preset('bowl', 'bell'); g.parts.lid.P = preset('lid', 'dome'); g.parts.saucer.P = preset('saucer', 'plate'); for (const k of KEYS) { g.parts[k].t = wheelT(g.parts[k].P, k); shaveAll(g.parts[k], .25); }; fitLid(g.parts); g.gl = { ...pick(GLAZES[0]), none: false }; g.thick = .45; g.wiped = true; g.air = 0; g.stage = 'open'; g.name = '모란 개완'; g.fire = { peak: 1300, R: 1, early: 0, fast: 0, soak: 1, quick: false, h: 13 };
   const s = (k, m, i, v, z, n, c, w = 1, L = 0) => g.str.push({ k, L, m, c, w, n, p: [Math.round(4095 * (n > 1 ? .08 : 0)), Math.round(4095 * v)], i, z, a: 0 }); s(0, 'f', 4, .3, 32, 4, 'c1'); s(0, 'r', 4, .115, 8, 1, 'c2', 1); s(0, 'r', 1, .462, 8, 1, 'c1', 1.1); s(1, 'f', 5, .29, 27, 5, 'c1'); s(1, 'r', 1, .455, 8, 1, 'c1', 1.1); s(1, 'r', 0, .1, 8, 1, 'c1', 1.4); s(2, 'f', 5, .87, 30, 6, 'c1'); s(2, 'r', 1, .975, 8, 1, 'c1', 1.1); return g; }
