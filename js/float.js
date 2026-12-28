@@ -20,7 +20,7 @@ export class Drift {
     this.quiet = fresh || lvl != null || slope > .02 ? 0 : this.quiet + dt; if (this.quiet > 1.6) return; const m = clamp(Math.ceil(dt / .02), 1, 3), h = dt / m; for (let k = 0; k < m; k++) this.sub1(h, o); this.part(o);
   }
   sub1(h, o) {
-    const { p, u } = this, { n, B, seeds, lvl, slope, gx, gy, jet, size } = o, wet0 = lvl != null, th = .2 * size, rim = B.at(B.H); this.w += jet ? (2.3 - this.w) * h * 1.6 : -this.w * h * .32;
+    const { p, u } = this, { n, B, seeds, lvl, slope, gx, gy, jet, size } = o, wet0 = lvl != null, th = .3 * size, rim = B.at(B.H); this.w += jet ? (2.3 - this.w) * h * 1.6 : -this.w * h * .32;
     for (let i = 0; i < n; i++) {
       if (!this.on[i]) continue; const j = i * 3, s = seeds[i]; let x = p[j], y = p[j + 1], z = p[j + 2], ux = u[j], uy = u[j + 1], uz = u[j + 2]; const r = Math.hypot(x, z) || .001, R = B.at(y), ys = wet0 ? lvl + slope * x : -99, sub = clamp((ys - y) / .22), deep = Math.max(.4, ys - B.floor), e = clamp((y - B.floor) / deep), q = Math.min(1, r / R);
       if (sub > 0) {

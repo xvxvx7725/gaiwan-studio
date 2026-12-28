@@ -50,7 +50,7 @@ class Leaves {
   set(i, x, y, z, rx, ry, rz, k) { o3.position.set(x, y, z); o3.rotation.set(rx, ry, rz, 'YXZ'); o3.scale.setScalar(Math.max(k, .0001)); o3.updateMatrix(); this.m.setMatrixAt(i, o3.matrix); }
   done(n) { this.m.count = n; this.m.instanceMatrix.needsUpdate = true; }
 }
-export const countOf = (k, g) => Math.max(1, Math.min(MAX, Math.round(COUNT[TEAS[k].shape] * g)));
+export const countOf = (k, g) => Math.max(1, Math.min(MAX, Math.round(COUNT[TEAS[k].shape] * (g + 1.4 * Math.exp(-g / 3))))); // 작은 잔에서도 잎이 알아볼 만큼 보이게
 
 // ── 찻물 ── 바닥과 잎은 색유리처럼 곱해서 비치고, 그 위에 반사만 한 겹 얹는다
 const RINGS = 9, SEG = 72;
