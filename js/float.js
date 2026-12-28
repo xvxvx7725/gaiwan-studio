@@ -14,9 +14,9 @@ export function pool(B, y0, slope, seg = 72) {
 export class Drift {
   constructor(max) { this.p = new Float32Array(max * 3); this.u = new Float32Array(max * 3); this.on = new Uint8Array(max); this.ph = new Float32Array(max); this.yaw = new Float32Array(max); this.tum = new Float32Array(max); this.sub = new Float32Array(max); this.w = 0; this.quiet = 0; }
   reset() { this.on.fill(0); this.u.fill(0); this.tum.fill(0); this.yaw.fill(0); this.w = this.quiet = 0; }
-  // o: { n, put, seeds, B(표), lvl(수면, 없으면 null), slope, gx, gy(잔에서 본 중력 방향), jet{x,z}, out(따르는 세기), roof(뚜껑), brush{x,v}, soak, age, up, heavy, size, t, from[x,z] }
+  // o: { n, put, seeds, B(표), lvl(수면, 없으면 null), slope, gx, gy(잔에서 본 중력 방향), jet{x,z}, out(따르는 세기), spread(흩어지는 폭), roof(뚜껑), brush{x,v}, soak, age, up, heavy, size, t, from[x,z] }
   step(dt, o) {
-    const { p, u } = this, { n, B, seeds, lvl, slope, jet } = o; let fresh = 0; for (let i = 0; i < n; i++) if (!this.on[i] && o.put * n > i + .01) { const s = seeds[i]; this.on[i] = 1; fresh = 1; p[i * 3] = o.from[0] + (s[3] - .5) * 1.6; p[i * 3 + 1] = B.H + 2.6 + s[1] * 1.4; p[i * 3 + 2] = o.from[1] + (s[5] - .5) * 1.8; u[i * 3] = 1 + s[3] * 2.5; u[i * 3 + 1] = -5; u[i * 3 + 2] = (s[1] - .5) * 2; }
+    const { p, u } = this, { n, B, seeds, lvl, slope, jet } = o; let fresh = 0; for (let i = 0; i < n; i++) if (!this.on[i] && o.put * n > i + .01) { const s = seeds[i]; this.on[i] = 1; fresh = 1; p[i * 3] = o.from[0] + (s[3] - .5) * 1.6 * o.spread; p[i * 3 + 1] = B.H + 2.6 + s[1] * 1.4; p[i * 3 + 2] = o.from[1] + (s[5] - .5) * 1.8 * o.spread; u[i * 3] = (1 + s[3] * 2.5) * o.spread; u[i * 3 + 1] = -5; u[i * 3 + 2] = (s[1] - .5) * 2; }
     this.quiet = fresh || lvl != null || slope > .02 ? 0 : this.quiet + dt; if (this.quiet > 1.6) return; const m = clamp(Math.ceil(dt / .02), 1, 3), h = dt / m; for (let k = 0; k < m; k++) this.sub1(h, o); this.part(o);
   }
   sub1(h, o) {
