@@ -1,0 +1,67 @@
+// 전시장 데이터. 화면은 모른다.
+//   gaiwans/<사람>            { items: [{ id, name, at }] }   목록만
+//   gaiwans/<사람>/img/<id>   { img }                         사진은 볼 때만 받는다
+//   gaiwans/<사람>/body/<id>  { n, s }                      개완 입체(JSON). 길면 <id>.1, <id>.2 … 로 나눈다
+//   likes/<사람>            { keys: ["<사람>/<id>", …] }
+// 각자 자기 문서만 쓸 수 있고(저장소 규칙), 주인은 모두 정리할 수 있다.
+// 공용 저장소를 못 쓰는 화면에서는 이 브라우저에만 저장한다.
+const KEY = 'gaiwan-atelier-v1', PER_PERSON = 60, PART = 60000, IMG = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+export const state = { mode: 'local', write: false, owner: false, uid: null, note: '' };
+let db = null, pots = new Map(), likes = new Map(), mem = null, changed = () => {}, queue = Promise.resolve(); const pics = new Map();
+const err = m => Object.assign(new Error(m), { say: m });
+const say = e => err(e?.say || { quota_exceeded: '전시장이 가득 찼어요', resource_exhausted: '잠시 후 다시 해주세요', invalid_argument: '전시장에 저장할 권한이 없어요', revoked: '전시장 연결이 끊겼어요' }[e?.code] || '저장하지 못했어요. 다시 해주세요');
+const inOrder = f => { const p = queue.then(f); queue = p.catch(() => {}); return p.catch(e => { throw say(e); }); };
+
+const load = () => { if (mem) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+function store(a) { while (a.length > 90) a.shift(); for (;;) { try { localStorage.setItem(KEY, JSON.stringify(a)); mem = null; return true; } catch { const old = a.slice(0, -1).find(q => q.model); if (!old) { mem = a; return false; } delete old.model; } } }
+
+export async function init(onChange) {
+  if (onChange) changed = onChange; if (!window.claude?.use) { state.note = '여기 올린 개완은 이 브라우저에만 보관돼요'; return changed(); }
+  state.mode = 'connecting'; state.note = '전시장에 연결하는 중…'; changed();
+  const slow = setTimeout(() => { state.note = '전시장 연결이 늦어지고 있어요'; changed(); }, 10000);
+  try {
+    const [user, d] = await Promise.all([window.claude.use('user'), window.claude.use('db')]);
+    if (!d) { clearTimeout(slow); Object.assign(state, { mode: 'local', note: '로그인하면 모두의 개완을 볼 수 있어요' }); return changed(); }
+    db = d; const [uid, can, owner] = user ? await Promise.all([user.id(), user.can('data.write'), user.isOwner()]) : [null, false, false];
+    Object.assign(state, { uid, owner, write: !!uid && can !== false });
+    const lost = () => { clearTimeout(slow); Object.assign(state, { write: false, mode: 'shared', note: '전시장 연결이 끊겼어요. 새로고침해 주세요' }); changed(); };
+    db.collection('gaiwans').onSnapshot(s => { pots = new Map(s.docs.map(q => [q.id, q.data()])); state.mode = 'shared'; if (!s.metadata.fromCache) { clearTimeout(slow); state.note = ''; } changed(); }, lost);
+    db.collection('likes').onSnapshot(s => { likes = new Map(s.docs.map(q => [q.id, q.data()])); changed(); }, lost);
+  } catch { clearTimeout(slow); Object.assign(state, { mode: 'local', note: '공용 전시장에 연결하지 못했어요' }); changed(); }
+}
+
+export function list() {
+  const n = new Map(), mine = new Set(); for (const [who, d] of likes) for (const k of new Set(Array.isArray(d?.keys) ? d.keys : [])) { n.set(k, (n.get(k) || 0) + 1); if (who === state.uid) mine.add(k); }
+  const out = load().map(q => ({ ...q, key: 'local/' + q.id, local: true, mine: true, liked: !!q.like, likes: q.like ? 1 : 0 }));
+  for (const [who, d] of pots) for (const q of Array.isArray(d?.items) ? d.items : []) { if (!q || typeof q.id !== 'string' || !/^[\w-]{1,40}$/.test(q.id)) continue; const key = who + '/' + q.id; out.push({ key, id: q.id, who, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: who === state.uid, liked: mine.has(key), likes: n.get(key) || 0 }); }
+  return out;
+}
+export function photo(it) {
+  if (it.local) return Promise.resolve(it.img); if (!pics.has(it.key)) { const p = db.doc(`gaiwans/${it.who}/img/${it.id}`).get().then(s => { const v = s.data()?.img; if (!IMG.test(v || '')) throw err('사진 없음'); return v; }); pics.set(it.key, p); p.catch(() => pics.delete(it.key)); } return pics.get(it.key);
+}
+// 입체 정보. 예전에 사진만 올린 개완이면 null
+export async function model(it) {
+  if (it.local) return it.model || null; const ref = db.doc(`gaiwans/${it.who}/body/${it.id}`), d = (await ref.get()).data(); if (!d) return null;
+  const n = Math.min(9, Number(d.n) || 1), rest = await Promise.all(Array.from({ length: n - 1 }, (_, i) => db.doc(`gaiwans/${it.who}/body/${it.id}.${i + 1}`).get())); return [d, ...rest.map(s => s.data())].map(q => String(q?.s || '')).join('');
+}
+const cut = s => { const a = []; for (let i = 0; i < s.length; i += PART) a.push(s.slice(i, i + PART)); return a; };
+// 최신 내용을 읽은 뒤 고쳐 쓴다(다른 기기에서 올린 것을 덮지 않게)
+async function edit(path, field, f) { const ref = db.doc(path), s = await ref.get(); if (s.metadata?.fromCache) throw err('연결이 불안정해요. 잠시 후 다시 해주세요'); const cur = s.exists && Array.isArray(s.data()[field]) ? s.data()[field].slice() : []; await ref.set({ [field]: f(cur) }); }
+
+export const canShare = () => state.mode === 'shared' && state.write;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+export function add(name, img, model = null) {
+  if (!canShare()) { const a = load(); a.push({ id: newId(), name, img, ...(model && { model }), like: false, at: Date.now() }); const ok = store(a); changed(); return Promise.resolve(ok ? 'local' : 'memory'); }
+  return inOrder(async () => { const id = newId(), pic = db.doc(`gaiwans/${state.uid}/img/${id}`); if ((pots.get(state.uid)?.items?.length || 0) >= PER_PERSON) throw err(`한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`); const parts = model ? cut(model) : [], bod = parts.slice(0, 9).map((_, i) => db.doc(`gaiwans/${state.uid}/body/${id}${i ? '.' + i : ''}`)); try { await pic.set({ img }); if (parts.length < 10) for (let i = 0; i < parts.length; i++) await bod[i].set({ n: parts.length, s: parts[i] }); await edit('gaiwans/' + state.uid, 'items', a => [...a, { id, name, at: Date.now() }]); } catch (e) { for (const q of [pic, ...bod]) q.delete().catch(() => {}); throw e; } return 'shared'; });
+}
+export async function share(it) { await add(it.name, it.img, it.model); store(load().filter(q => q.id !== it.id)); changed(); }
+export const canRemove = it => it.local || (canShare() && (it.mine || state.owner));
+export function remove(it) {
+  if (it.local) { store(load().filter(q => q.id !== it.id)); changed(); return Promise.resolve(); }
+  return inOrder(async () => { await edit('gaiwans/' + it.who, 'items', a => a.filter(q => q.id !== it.id)); const b = db.doc(`gaiwans/${it.who}/body/${it.id}`), n = Math.min(9, Number((await b.get()).data()?.n) || 1); await db.doc(`gaiwans/${it.who}/img/${it.id}`).delete(); for (let i = 1; i < n; i++) await db.doc(`gaiwans/${it.who}/body/${it.id}.${i}`).delete(); await b.delete(); });
+}
+export const canLike = it => it.local || canShare();
+export function like(it, on) {
+  if (it.local) { const a = load(), q = a.find(q => q.id === it.id); if (q) q.like = on; store(a); changed(); return Promise.resolve(); }
+  return inOrder(() => edit('likes/' + state.uid, 'keys', a => { a = a.filter(k => k !== it.key); return on ? [...a, it.key].slice(-1500) : a; }));
+}
