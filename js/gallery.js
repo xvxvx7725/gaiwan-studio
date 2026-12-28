@@ -4,6 +4,8 @@
 //   gaiwans/<사람>/body/<id>  { n, s }                      개완 입체(JSON). 길면 <id>.1, <id>.2 … 로 나눈다
 //   likes/<사람>            { keys: ["<사람>/<id>", …] }
 // 각자 자기 문서만 쓸 수 있고(저장소 규칙), 주인은 모두 정리할 수 있다.
+// Claude 밖(공개 주소)에서는 Supabase 함수(gaiwan_*)로 같은 일을 한다. 표는 직접 열 수 없다.
+//   내 것인지는 이 브라우저에만 있는 비밀값으로 가린다. KEY_PUB은 공개해도 되는 키다.
 // 공용 저장소를 못 쓰는 화면에서는 이 브라우저에만 저장한다.
 const KEY = 'gaiwan-atelier-v1', PER_PERSON = 60, PART = 60000, IMG = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
 export const state = { mode: 'local', write: false, owner: false, uid: null, note: '' };
@@ -15,8 +17,24 @@ const inOrder = f => { const p = queue.then(f); queue = p.catch(() => {}); retur
 const load = () => { if (mem) return mem; try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
 function store(a) { while (a.length > 90) a.shift(); for (;;) { try { localStorage.setItem(KEY, JSON.stringify(a)); mem = null; return true; } catch { const old = a.slice(0, -1).find(q => q.model); if (!old) { mem = a; return false; } delete old.model; } } }
 
+const WEB = 'https://mgwrxyjeqckairdgjqvu.supabase.co/rest/v1/rpc/gaiwan_', KEY_PUB = 'sb_publishable_BTCJ-62TvgmBAHgrsqB44g_LXT61gWp', ME = 'gaiwan-me-v1', UUID = /^[0-9a-f-]{36}$/;
+let web = null, token = '', asked = 0; const WHY = { too_many: '너무 많이 했어요. 한 시간 뒤에 다시 해주세요', person_full: `한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`, full: '전시장이 가득 찼어요', too_big: '그림이 너무 많아 올릴 수 없어요', gone: '전시에서 내려간 개완이에요', not_yours: '내가 올린 개완만 내릴 수 있어요' };
+function whoAmI() { if (token) return; try { token = localStorage.getItem(ME) || ''; } catch {} if (/^[0-9a-f]{32}$/.test(token)) return; token = [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(ME, token); } catch {} }
+// 비밀값은 주소에 남지 않게 본문으로만 보낸다
+async function call(f, body, get) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+  try { const r = await fetch(WEB + f + (get ? '?' + new URLSearchParams(body) : ''), { method: get ? 'GET' : 'POST', headers: { apikey: KEY_PUB, ...(!get && { 'content-type': 'application/json' }) }, ...(!get && { body: JSON.stringify(body) }), signal: stop.signal }), s = await r.text(), v = s ? JSON.parse(s) : null; if (!r.ok) throw err(WHY[v?.message] || '저장하지 못했어요. 다시 해주세요'); return v; }
+  catch (e) { throw e.say ? e : err('인터넷 연결을 확인하고 다시 해주세요'); } finally { clearTimeout(t); }
+}
+export async function refresh() {
+  if (window.claude?.use) return; whoAmI(); const n = ++asked, seen = () => JSON.stringify([web, state]), was = seen();
+  try { const a = await call('list', { token }); if (n !== asked) return; web = (Array.isArray(a) ? a : []).filter(q => UUID.test(q?.id)); Object.assign(state, { mode: 'shared', write: true, note: '' }); }
+  catch { if (n !== asked) return; Object.assign(state, web ? { note: '새 작품을 불러오지 못했어요' } : { mode: 'local', write: false, note: '공용 전시장에 연결하지 못했어요. 지금 올리면 이 브라우저에만 보관돼요' }); }
+  if (seen() !== was) changed(); // 그대로면 다시 그리지 않는다(사진이 깜박인다)
+}
+
 export async function init(onChange) {
-  if (onChange) changed = onChange; if (!window.claude?.use) { state.note = '여기 올린 개완은 이 브라우저에만 보관돼요'; return changed(); }
+  if (onChange) changed = onChange; if (!window.claude?.use) { state.mode = 'connecting'; state.note = '전시장에 연결하는 중…'; changed(); return refresh(); }
   state.mode = 'connecting'; state.note = '전시장에 연결하는 중…'; changed();
   const slow = setTimeout(() => { state.note = '전시장 연결이 늦어지고 있어요'; changed(); }, 10000);
   try {
@@ -34,14 +52,15 @@ export function list() {
   const n = new Map(), mine = new Set(); for (const [who, d] of likes) for (const k of new Set(Array.isArray(d?.keys) ? d.keys : [])) { n.set(k, (n.get(k) || 0) + 1); if (who === state.uid) mine.add(k); }
   const out = load().map(q => ({ ...q, key: 'local/' + q.id, local: true, mine: true, liked: !!q.like, likes: q.like ? 1 : 0 }));
   for (const [who, d] of pots) for (const q of Array.isArray(d?.items) ? d.items : []) { if (!q || typeof q.id !== 'string' || !/^[\w-]{1,40}$/.test(q.id)) continue; const key = who + '/' + q.id; out.push({ key, id: q.id, who, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: who === state.uid, liked: mine.has(key), likes: n.get(key) || 0 }); }
+  for (const q of web || []) out.push({ key: 'web/' + q.id, id: q.id, web: true, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: !!q.mine, liked: !!q.liked, likes: Number(q.likes) || 0 });
   return out;
 }
 export function photo(it) {
-  if (it.local) return Promise.resolve(it.img); if (!pics.has(it.key)) { const p = db.doc(`gaiwans/${it.who}/img/${it.id}`).get().then(s => { const v = s.data()?.img; if (!IMG.test(v || '')) throw err('사진 없음'); return v; }); pics.set(it.key, p); p.catch(() => pics.delete(it.key)); } return pics.get(it.key);
+  if (it.local) return Promise.resolve(it.img); if (!pics.has(it.key)) { const p = (it.web ? call('photo', { id: it.id }, true) : db.doc(`gaiwans/${it.who}/img/${it.id}`).get().then(s => s.data()?.img)).then(v => { if (!IMG.test(v || '')) throw err('사진 없음'); return v; }); pics.set(it.key, p); p.catch(() => pics.delete(it.key)); } return pics.get(it.key);
 }
 // 입체 정보. 예전에 사진만 올린 개완이면 null
 export async function model(it) {
-  if (it.local) return it.model || null; const ref = db.doc(`gaiwans/${it.who}/body/${it.id}`), d = (await ref.get()).data(); if (!d) return null;
+  if (it.local) return it.model || null; if (it.web) return call('model', { id: it.id }, true); const ref = db.doc(`gaiwans/${it.who}/body/${it.id}`), d = (await ref.get()).data(); if (!d) return null;
   const n = Math.min(9, Number(d.n) || 1), rest = await Promise.all(Array.from({ length: n - 1 }, (_, i) => db.doc(`gaiwans/${it.who}/body/${it.id}.${i + 1}`).get())); return [d, ...rest.map(s => s.data())].map(q => String(q?.s || '')).join('');
 }
 const cut = s => { const a = []; for (let i = 0; i < s.length; i += PART) a.push(s.slice(i, i + PART)); return a; };
@@ -52,16 +71,19 @@ export const canShare = () => state.mode === 'shared' && state.write;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export function add(name, img, model = null) {
   if (!canShare()) { const a = load(); a.push({ id: newId(), name, img, ...(model && { model }), like: false, at: Date.now() }); const ok = store(a); changed(); return Promise.resolve(ok ? 'local' : 'memory'); }
+  if (web) return inOrder(async () => { await call('add', { token, name, img, model }); await refresh(); return 'shared'; });
   return inOrder(async () => { const id = newId(), pic = db.doc(`gaiwans/${state.uid}/img/${id}`); if ((pots.get(state.uid)?.items?.length || 0) >= PER_PERSON) throw err(`한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`); const parts = model ? cut(model) : [], bod = parts.slice(0, 9).map((_, i) => db.doc(`gaiwans/${state.uid}/body/${id}${i ? '.' + i : ''}`)); try { await pic.set({ img }); if (parts.length < 10) for (let i = 0; i < parts.length; i++) await bod[i].set({ n: parts.length, s: parts[i] }); await edit('gaiwans/' + state.uid, 'items', a => [...a, { id, name, at: Date.now() }]); } catch (e) { for (const q of [pic, ...bod]) q.delete().catch(() => {}); throw e; } return 'shared'; });
 }
 export async function share(it) { await add(it.name, it.img, it.model); store(load().filter(q => q.id !== it.id)); changed(); }
 export const canRemove = it => it.local || (canShare() && (it.mine || state.owner));
 export function remove(it) {
   if (it.local) { store(load().filter(q => q.id !== it.id)); changed(); return Promise.resolve(); }
+  if (it.web) return inOrder(async () => { await call('remove', { token, id: it.id }); await refresh(); });
   return inOrder(async () => { await edit('gaiwans/' + it.who, 'items', a => a.filter(q => q.id !== it.id)); const b = db.doc(`gaiwans/${it.who}/body/${it.id}`), n = Math.min(9, Number((await b.get()).data()?.n) || 1); await db.doc(`gaiwans/${it.who}/img/${it.id}`).delete(); for (let i = 1; i < n; i++) await db.doc(`gaiwans/${it.who}/body/${it.id}.${i}`).delete(); await b.delete(); });
 }
 export const canLike = it => it.local || canShare();
 export function like(it, on) {
   if (it.local) { const a = load(), q = a.find(q => q.id === it.id); if (q) q.like = on; store(a); changed(); return Promise.resolve(); }
+  if (it.web) return inOrder(async () => { const n = await call('like', { token, id: it.id, on }), q = web.find(q => q.id === it.id); if (q) Object.assign(q, { liked: on, likes: n }); changed(); });
   return inOrder(() => edit('likes/' + state.uid, 'keys', a => { a = a.filter(k => k !== it.key); return on ? [...a, it.key].slice(-1500) : a; }));
 }
