@@ -34,4 +34,4 @@ export const clearLogs = () => { for (const f of flying) scene.remove(f.m); flyi
 // ── 주전자. 원점은 바닥 가운데, 주둥이는 +x ──
 const cast = X.surf(X.iron, { rx: 4, ry: 2, bump: 2.2, metalnessMap: 1, metalness: .8, color: '#8f8f90' }), prof = [new THREE.Vector2(0, 0), ...new THREE.SplineCurve([[2.4, 0], [3.1, .8], [3.3, 2], [2.8, 3.3], [1.5, 3.9], [0, 4]].map(a => new THREE.Vector2(...a))).getPoints(30)];
 export const kettle = group(mesh(new THREE.LatheGeometry(prof, 44), cast), mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(2.7, 1.4, 0), V3(3.7, 2, 0), V3(3.9, 3, 0), V3(4.5, 3.7, 0)]), 20, .36, 12), cast), mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-2.2, 3.3, 0), V3(-2, 5.6, 0), V3(0, 6.5, 0), V3(2, 5.6, 0), V3(2.1, 3.4, 0)]), 30, .22, 10), wood), mesh(new THREE.SphereGeometry(.45, 18, 14), wood, 0, 4.3, 0)); tea.add(kettle);
-export const K0 = V3(-11, -.05, -8), POUR = 12.2, tipAt = { x: 5.8, y: .5 };
+export const K0 = V3(-11.6, 3.7, -10.4), POUR = 12.2, tipAt = { x: 5.8, y: .5 };

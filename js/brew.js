@@ -1,0 +1,96 @@
+// 여덟째 걸음, 차 우리기. 찻잎 넣기 → 물 붓기 → 우리기 → 공도배에 따르기 → 잔에 나눠 마시기.
+import { clamp, lerp, smooth, hex, css } from './data.js';
+import * as F from './shape.js';
+import * as K from './teaset.js';
+import { TEAS, CATS, taste, strengthOf, goodTime } from './teas.js';
+const SEEN = 'gaiwan-teas-v1', N = Object.keys(TEAS).length; let seen = new Set(); try { seen = new Set((JSON.parse(localStorage.getItem(SEEN)) || []).filter(k => TEAS[k])); } catch {}
+export const T = { tea: 'longjing', cat: 'green', T: 80, g: 5, ph: 'set', put: 0, lv: 0, sec: 0, soak: 0, pour: 0, n: 0, fill: 0, k: 0, from: 0, lidOn: false, log: [] };
+const nth = n => ['첫 번째', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째', '일곱 번째', '여덟 번째', '아홉 번째', '열 번째'][n] || n + 1 + '번째';
+const tint = (c, k) => css(hex(c).map(v => 255 * (v / 255) ** clamp(k, 0, 2.4)));
+
+// c: main.js가 빌려주는 것들(그릇, 화면, 손)
+export function brew(c) {
+  const { S, P, V, $, sfx, btn, pr, slide } = c, t0 = () => TEAS[T.tea], pots = c.pots, hand = c.hand;
+  const me = {
+    key: () => { if (T.ph === 'steep') me.serve(); else if (T.ph === 'done') me.auto = K.cups.find(q => q.lv < .9) || null; else if (T.put < 1) me.auto = 'leaf'; else c.held = 'pour'; },
+    in() {
+      c.refresh(); c.place('set'); S.mode('tea'); hand.add(pots.lid.g); pots.bowl.g.add(K.cupSet); c.cam({ dist: 62, y: 3.6, x: 2.4, pitch: .47 }); c.spin(0); me.m = me.w = me.auto = null; me.sx = 0; P.kettle.position.copy(P.K0); P.kettle.rotation.z = 0; K.dish.position.copy(K.D0); K.pitcher.position.copy(K.P0);
+      me.B = F.stats(c.G.parts.bowl); me.R = F.rest(c.G.parts); me.H = me.R.bowl + me.B.H; me.ls = clamp(me.B.rim / 6, .3, 1.35); me.reset(); me.pickTea(T.tea, true);
+      c.tool({ turn: false, hot: () => me.what(), on: () => { me.m = me.what(); if (!me.m) return 0; me.auto = null; me.mv = me.sx = 0; me.w = c.face(V(0, 6)); return 1; },
+        move: (e, dx, dy) => { me.mv += Math.hypot(dx, dy); me.w = c.face(V(0, 6)); if (me.m === 'serve') { me.sx = Math.max(0, me.sx + dx * .045); if (me.sx > 5.5) { c.letGo(); me.m = null; me.serve(); } } },
+        up: () => { const m = me.m, tap = me.mv < 6; me.m = null; me.sx = 0; if (m === 'lid' && (tap || Math.abs(me.w.x) < 7)) { T.lidOn = true; sfx('lid'); c.hint('잔을 잡고 오른쪽 유리 주전자로 끌어 따르세요.'); c.teach('serve', V(0, 6, 4), V(9, 8, 3)); } else if (m === 'dish' && tap) me.auto = 'leaf'; else if (m === 'pitcher' && tap) me.auto = K.cups.find(q => q.lv < .9) || null; else if (m?.lv > .3 && tap) { m.sip = .001; sfx('lid'); } } });
+    },
+    reset() { Object.assign(T, { ph: 'set', put: 0, lv: 0, sec: 0, soak: 0, pour: 0, n: 0, fill: 0, k: 0, lidOn: false, log: [] }); for (const q of K.cups) Object.assign(q, { lv: 0, sip: 0 }); K.loadDish(T.tea, T.g, 0); },
+    pickTea(k, quiet) { T.tea = k; T.cat = TEAS[k].cat; T.T = TEAS[k].T; T.g = clamp(Math.round(me.B.ml * TEAS[k].g / 50) / 2, 1, 25); me.reset(); if (!quiet) sfx('page'); me.ui(); c.teach('leaf', V(...K.D0.toArray()).setY(1), V(-1, 9, 2)); },
+    what() {
+      const hit = o => S.ray.intersectObject(o, true).length;
+      if (T.ph === 'set' || T.ph === 'fill') return hit(P.kettle) ? 'kettle' : T.put < 1 && hit(K.dish) ? 'dish' : null;
+      if (T.ph === 'done') return K.cups.find(q => q.lv > .3 && !q.sip && hit(q.g)) || (T.fill > .1 && hit(K.pitcher) ? 'pitcher' : null);
+      if (T.ph !== 'steep') return null; const h = c.hitPot(['bowl', 'lid', 'saucer']); return !h ? null : h.k === 'lid' && !T.lidOn ? 'lid' : 'serve';
+    },
+    strong: () => strengthOf(t0(), T.g / (me.B.ml * clamp(T.lv, .3, 1)) * 100, T.T, T.sec, T.n) * smooth(-.5, t0().s * .6, T.sec),
+    serve() { if (T.ph !== 'steep') return; T.lidOn = true; T.k = me.strong(); T.ph = 'pour'; T.pour = 0; T.from = T.lv; sfx('lid'); c.say('따르는 중', ''); me.ui(); },
+    finish() {
+      const ml = me.B.ml * Math.min(1, T.from), r = me.r = taste(T.tea, T.g / ml * 100, T.T, T.sec, T.n); T.ph = 'done'; T.lv = 0; T.log.push({ k: T.k, w: r.word, s: Math.floor(T.sec) }); if (T.log.length > 12) T.log.shift(); for (const q of K.cups) q.k = T.k; if (!seen.has(T.tea)) { seen.add(T.tea); try { localStorage.setItem(SEEN, JSON.stringify([...seen])); } catch {} } sfx('bell');
+      c.say(r.bitter > .45 ? '진하고 쌉쌀해요' : r.thin > .4 ? '물처럼 옅어요' : r.aroma > .72 ? '향이 활짝 폈어요' : '편안한 한 잔이에요', '유리 주전자를 앞의 잔으로 끌어 따르고, 잔을 눌러 마셔요.'); me.ui(); c.teach('cup', V(K.P0.x, 5, K.P0.z), V(5.6, 7, 11));
+    },
+    log: () => T.log.length ? `<div class="log">${T.log.map((q, i) => `<span><i style="background:${tint(t0().c, q.k)}"></i>${T.n - T.log.length + i + (T.ph === 'done' ? 2 : 1)}번째<br>${q.s}초</span>`).join('')}</div>` : '',
+    head: () => { const q = t0(); return `<div class="teahead"><img src="${K.thumb(T.tea)}" alt=""><div><h3>${q.n} <small lang="zh">${q.h}</small></h3><p class="soft">${q.from}</p></div></div>`; },
+    choose() {
+      const q = t0(), ml = me.B.ml, need = ml * q.g / 100;
+      return `<div class="chips">${Object.entries(CATS).map(([k, n]) => btn('cat:' + k, n, '', pr(k === T.cat))).join('')}</div><div class="teas">${Object.entries(TEAS).filter(([, a]) => a.cat === T.cat).map(([k, a]) => btn('tea:' + k, `<img src="${K.thumb(k)}" alt=""><b>${a.n}</b><small>${seen.has(k) ? '우려 봤어요' : a.from}</small>`, '', pr(k === T.tea))).join('')}</div>${T.cat === q.cat ? `<div><h3>${q.n} <small lang="zh">${q.h}</small></h3><p>${q.say}</p><p class="soft">${q.note.join(', ')}</p></div>${me.temp()}${slide('tg', '찻잎', 1, 25, .5, T.g, T.g + 'g')}<p class="fact">100ml에 ${q.g}g, ${q.T}℃쯤이 알맞아요. 이 잔은 ${Math.round(ml)}ml라 ${need.toFixed(1)}g이에요.${q.rinse ? ' 보이차는 첫 물을 짧게 헹궈 버리기도 해요.' : ''}</p>` : ''}<p class="soft">${N}가지 중 ${seen.size}가지를 우려 봤어요.</p>`;
+    },
+    temp: () => slide('tT', '물 온도', 60, 100, 1, T.T, T.T + '℃'),
+    ui() {
+      const q = t0(), ph = T.ph, [a, z] = goodTime(q, T.g / (me.B.ml * clamp(T.lv, .3, 1)) * 100, T.T, T.n); me.max = z * 1.35;
+      if (ph === 'set') { if (T.put < 1) c.say('어떤 차를 우릴까요?', '앞의 찻잎 접시를 잔 위로 끌어 넣어요.'); else c.say(T.n ? `${nth(T.n)} 물을 부어요` : '물을 부어요', '주전자를 잔 위로 끌면 물이 나와요. 손을 떼면 멈춰요.'); }
+      const body = ph === 'set' && !T.n && T.put < 1 ? me.choose()
+        : ph === 'set' || ph === 'fill' ? `${me.head()}${me.temp()}<div><p>물 높이</p><div class="bar level"><u style="left:78%;width:16%"></u><i id="lv" style="background:${tint(q.c, .8)};width:${T.lv * 80}%"></i></div><p class="soft">표시된 데까지 부으면 넘치지 않아요.</p></div>${me.log()}`
+        : ph === 'steep' ? `${me.head()}<div class="brewing"><div id="sw"><b id="sec">0</b><span>초</span></div><div><p>${nth(T.n) + ' 우림'}</p><b id="now">옅어요</b></div></div><div><div class="bar time"><u style="left:${100 * a / me.max}%;width:${100 * (z - a) / me.max}%"></u><i id="tm"></i></div><p class="soft">${Math.ceil(a)}~${Math.floor(z)}초 사이에 따르면 알맞아요.</p></div><p class="fact">${q.say}</p>${me.log()}`
+        : ph === 'pour' ? `${me.head()}<p>뚜껑으로 찻잎을 막고 유리 주전자에 따르고 있어요.</p><p class="fact">${q.note.join(', ')}</p>${me.log()}` : me.result();
+      c.pane(body, btn('go:open', '개완', 'small') + (ph === 'done' ? btn('fresh', '다른 차', 'small') + btn('again', '또 우리기', 'main') : T.n || T.put >= 1 ? ph === 'pour' ? '' : btn('fresh', '다른 차', 'small') : ''));
+      const act = { cat: k => { T.cat = k; sfx('tap'); me.ui(); }, tea: k => me.pickTea(k), again: () => { T.n++; Object.assign(T, { ph: 'set', lv: 0, sec: 0, fill: 0, lidOn: false }); for (const q of K.cups) q.lv = q.sip = 0; sfx('lid'); me.ui(); }, fresh: () => { me.reset(); sfx('page'); me.ui(); } };
+      c.acts(act, { tT: v => { T.T = v; return v + '℃'; }, tg: v => { T.g = v; K.loadDish(T.tea, v, T.put); return v + 'g'; } });
+    },
+    result() {
+      const q = t0(), r = me.r, G = c.G, hot = clamp((T.T - 78) / 26) * clamp(1.15 - me.B.flare * 1.1) + smooth(.98, 1.1, T.from) * .4, bar = (n, v) => `<span>${n}</span><div class="bar"><i style="width:${Math.round(clamp(v) * 100)}%"></i></div>`;
+      return `${me.head()}<div class="brewing done"><div id="sw" style="background:${tint(q.c, T.k)}"></div><div><p>${nth(T.n)} 잔</p><b>${r.thin > .4 ? '향이 희미해요' : r.note}</b></div></div><div class="meter">${bar('향', r.aroma)}${bar('단맛', r.sweet)}${bar('진하기', r.body)}${bar('쓴맛', r.bitter)}${bar('손 뜨거움', hot)}</div><ul class="rep"><li class="${r.bitter > .45 || r.thin > .4 ? 'warn' : ''}">${r.bitter > .45 ? (T.T > q.T + 5 ? '물이 뜨거워 쓴맛이 먼저 나왔어요.' : '오래 우리거나 잎이 많았어요.') : r.thin > .4 ? (T.n > 5 ? '여러 번 우려 맛이 거의 다 나왔어요.' : '잎을 늘리거나 조금 더 기다려 보세요.') : r.strength < .8 ? '조금 옅어요. 몇 초 더 기다리면 맛이 차올라요.' : r.strength > 1.45 ? '진하게 나왔어요. 조금 일찍 따르면 순해져요.' : T.T < q.T - 12 ? '물이 미지근해 향이 덜 피었어요.' : '물 온도와 시간이 잘 맞았어요.'}</li><li class="${hot > .5 ? 'warn' : ''}">${T.from > 1.02 ? '물이 넘쳐 받침이 받아 냈어요. 손끝도 뜨거워요.' : hot > .5 ? '입술이 곧게 서 있어 손끝이 뜨거웠어요. 벌어진 입술이면 나아요.' : '벌어진 입술 덕분에 손끝이 편했어요.'}</li><li>${G.clay.type === 'zisha' && G.gl.none ? '유약 없는 자사는 향을 조금 머금어 맛이 둥글어졌어요.' : '매끈한 유약이 향을 빼앗지 않아 차 맛이 또렷해요.'}</li></ul>${me.log()}`;
+    },
+    tick(dt, t) {
+      const q = t0(), ph = T.ph, sc = S.stand.scale.x, { R, B } = me, ease = k => 1 - Math.exp(-dt * k), pouring = me.m === 'kettle' && Math.abs(me.w.x + 1.5) < 6.5, over = (c.held === 'pour' || pouring) && (ph === 'set' || ph === 'fill'); K.embers(t); S.view.pitch = Math.max(.26, S.view.pitch);
+      // 찻잎 넣기. 접시를 잊고 물부터 부으면 함께 들어간다
+      const tip = ph === 'set' && T.put < 1 && (me.auto === 'leaf' || (me.m === 'dish' && Math.abs(me.w.x) < 6 && me.w.y > 3)); if ((tip && (K.dish.position.y > 8 || me.auto)) || (over && T.put < 1)) { const was = T.put; T.put = Math.min(1, T.put + dt * (over ? 2.2 : .95)); K.loadDish(T.tea, T.g, T.put); if (Math.random() < dt * 14) sfx('page', 90); if (T.put >= 1 && was < 1) { me.auto = null; if (me.m === 'dish') { me.m = null; c.letGo(); } sfx('tap'); if (ph === 'set' && !over) { me.ui(); c.teach('pour', V(-11, 7, -10), V(-4, 13, 0)); } } }
+      { const d = K.dish, to = tip ? V(-4.6, (R.bowl + B.H) * sc + 3.6, .6) : me.m === 'dish' ? V(me.w.x, Math.max(1, me.w.y - 1), 4) : K.D0; d.position.lerp(to, ease(9)); d.rotation.z = lerp(d.rotation.z, tip ? -.75 : 0, ease(8)); d.rotation.y = lerp(d.rotation.y, tip || me.m === 'dish' ? 0 : .32, ease(8)); }
+      // 물 붓기
+      if (over) { if (ph === 'set') { T.ph = 'fill'; c.say('물을 붓는 중', '표시된 높이에서 손을 떼면 우리기가 시작돼요.'); me.ui(); } T.lv = Math.min(1.14, T.lv + dt * .42); sfx('pour', 120); if ($('lv')) $('lv').style.width = T.lv * 80 + '%'; }
+      else if (ph === 'fill' && me.m !== 'kettle') { if (T.lv > .25) { T.put = 1; K.loadDish(T.tea, T.g, 1); T.ph = 'steep'; T.sec = 0; T.lidOn = false; c.teach('cover', V(-10, 1, 4), V(0, 7, 3)); if (T.lv > 1.02) c.toast('물이 넘쳤어요'); c.say('우리는 중이에요', '뚜껑을 끌어 덮고, 잔을 오른쪽 유리 주전자로 끌어 따르세요.'); sfx('lid'); me.ui(); } else { T.ph = 'set'; me.ui(); } }
+      else if (ph === 'steep') { T.sec += dt * 1.5; const r = taste(T.tea, T.g / (B.ml * Math.min(1, T.lv)) * 100, T.T, T.sec, T.n), s = $('sec'); if (s && s.textContent !== String(Math.floor(T.sec))) { s.textContent = Math.floor(T.sec); $('now').textContent = r.word; $('sw').style.background = tint(q.c, me.strong()); $('sw').className = me.strong() > 1 && hex(q.c)[1] < 110 ? 'dark' : ''; $('tm').style.width = clamp(T.sec / me.max) * 100 + '%'; } }
+      if (T.ph === 'steep' || T.ph === 'fill') T.soak += dt;
+      const soak = 1 - Math.exp(-T.soak / (q.open === 'big' ? 13 : 7)), sink = T.n ? 1 : clamp(T.sec / (q.s * 1.5));
+
+      // 뚜껑, 주전자
+      const open = T.ph === 'set' || T.ph === 'fill' || (T.ph === 'steep' && !T.lidOn), L = pots.lid.g, Pa = c.G.parts, e = ease(7); L.position.x = lerp(L.position.x, open ? -Math.max(11, Pa.saucer.P[F.N - 1][0] + Pa.lid.P[F.N - 1][0] * .7) : T.ph === 'pour' ? -.75 : 0, e); L.position.y = lerp(L.position.y, open ? R.lidH + .1 : R.lid + (T.ph === 'pour' ? .25 : 0), e); L.position.z = lerp(L.position.z, open ? 4 : 0, e); if (me.m === 'lid') L.position.set(me.w.x / sc, Math.max(R.lidH + 1, me.w.y / sc), 1.5);
+      { const k = P.kettle, to = over ? V(-P.tipAt.x, P.POUR - P.tipAt.y) : me.m === 'kettle' ? V(me.w.x, Math.max(1, me.w.y - 3)) : P.K0; k.position.lerp(to, ease(10)); k.rotation.z = lerp(k.rotation.z, over ? -.6 : 0, ease(9)); }
+
+      // 개완을 기울여 공도배에 따르기
+      let k = 0; if (T.ph === 'pour') { T.pour += dt / 3.4; k = smooth(0, .25, T.pour) * smooth(1, .78, T.pour); const d = smooth(.25, .75, T.pour); T.lv = T.from * (1 - d); T.fill = Math.max(T.fill, d * Math.min(1, T.from)); if (T.pour > .25 && T.pour < .75) sfx('pour', 130); if (T.pour >= 1) me.finish(); }
+      const an = -1.18 * k, rx = B.rim, lx = rx * Math.cos(an) - me.H * Math.sin(an), ly = rx * Math.sin(an) + me.H * Math.cos(an); hand.rotation.z = an; hand.position.lerp(T.ph === 'steep' ? V(me.sx / sc, Math.min(1.4, me.sx * .4) / sc) : V(k * ((K.P0.x - .4) / sc - lx), k * (9.6 / sc - ly), k * K.P0.z / sc), ease(14));
+
+      // 공도배에서 잔으로, 그리고 마시기
+      let cup = null; if (T.ph === 'done' && T.fill > .02) { if (me.auto?.g) cup = me.auto; else if (me.m === 'pitcher') cup = K.cups.find(q => !q.sip && q.lv < 1 && Math.abs(me.w.x - q.home.x) < 3.2) || null; }
+      { const p = K.pitcher, to = cup ? V(cup.home.x - 7.4, 5.7, cup.home.z) : me.m === 'pitcher' ? V(me.w.x, Math.max(2, me.w.y - 3), 7) : K.P0; p.position.lerp(to, ease(9)); p.rotation.z = lerp(p.rotation.z, cup ? -1.05 : 0, ease(8)); }
+      const cupFlow = cup && K.pitcher.rotation.z < -.9 && K.pitcher.position.distanceTo(V(cup.home.x - 7.4, 5.7, cup.home.z)) < 1; if (cupFlow) { cup.lv = Math.min(1, cup.lv + dt * .85); T.fill = Math.max(.06, T.fill - dt * .36); sfx('pour', 130); if (cup.lv >= 1) { me.auto = null; c.hint('잔을 눌러 마셔 보세요.'); } }
+      for (const q2 of K.cups) { if (q2.sip) { q2.sip = Math.min(1, q2.sip + dt / 1.7); const a = smooth(0, .35, q2.sip) * smooth(1, .72, q2.sip); q2.g.position.lerpVectors(q2.home, V(q2.home.x * .6 + 1, 8, 15), a); q2.g.rotation.x = .75 * a; q2.lv *= 1 - smooth(.25, .6, q2.sip) * ease(9); if (q2.sip >= 1) { q2.sip = q2.lv = 0; q2.g.position.copy(q2.home); q2.g.rotation.x = 0; sfx('lid'); const r = me.r; if (r) c.toast(r.thin > .4 ? '물처럼 옅은 한 모금이에요' : r.bitter > .45 ? `${r.note}, 뒤에 쌉쌀함이 남아요` : `${r.note}이 입안에 퍼져요`); } } K.cupTea(q2, q.c, t); }
+
+      // 찻물과 잎
+      const strong = T.ph === 'pour' ? T.k : me.strong(), y = lerp(B.floor + .05, B.H - .12, Math.min(1, T.lv)), wet = T.lv > .02 && !(k > .05 && (T.lv < .4 || k > .3)); K.liquor.o.visible = wet; if (wet) K.liquor.set(y, pots.bowl.contour(y, 72).map(r => r * .985), q.c, strong, T.lv * 1.25, over ? .07 : 0, t);
+      K.cupLeaves({ k: T.tea, g: T.g, put: T.ph === 'set' || T.ph === 'fill' ? T.put : 1, floor: B.floor, y: T.lv > .03 ? y : B.floor, soak, sink, R: h => F.waterR(c.G.parts.bowl, h), t, stir: over ? 1 : 0, scale: me.ls });
+      K.pitcherTea(T.fill, q.c, T.k);
+
+      const kettleFlow = over && P.kettle.rotation.z < -.35, bowlFlow = T.ph === 'pour' && T.pour > .24 && T.pour < .77; if (kettleFlow) K.flow(0, P.POUR, 0, P.POUR - (R.bowl + y) * sc, 1.15, '#e2efec', 1); else if (bowlFlow) K.flow(K.P0.x - .1, 9.4, K.P0.z, 9.4 - T.fill * 4.5 - .3, 1, tint(q.c, T.k)); else if (cupFlow) K.flow(cup.home.x, 5.4, cup.home.z, 5.4 - lerp(.7, 2.3, cup.lv), .7, tint(q.c, T.k)); else K.stream.visible = false;
+      const inCup = T.lv > .1; S.steam(t, inCup ? clamp((T.T - 55) / 45) * (T.lidOn ? .35 : 1) : T.fill * .5, inCup ? hand.position.x * sc : K.pitcher.position.x, inCup ? me.H * sc : 6, inCup ? hand.position.z * sc : K.pitcher.position.z);
+    },
+    out() { hand.position.set(0, 0, 0); hand.rotation.set(0, 0, 0); me.auto = me.m = null; S.mode('shop'); pots.bowl.g.remove(K.cupSet); },
+  };
+  return me;
+}
