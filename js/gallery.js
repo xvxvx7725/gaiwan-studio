@@ -53,7 +53,7 @@ export function list() {
   const n = new Map(), mine = new Set(); for (const [who, d] of likes) for (const k of new Set(Array.isArray(d?.keys) ? d.keys : [])) { n.set(k, (n.get(k) || 0) + 1); if (who === state.uid) mine.add(k); }
   const out = load().map(q => ({ ...q, key: 'local/' + q.id, local: true, mine: true, score: mark(q.score), liked: !!q.like, likes: q.like ? 1 : 0 }));
   for (const [who, d] of pots) for (const q of Array.isArray(d?.items) ? d.items : []) { if (!q || typeof q.id !== 'string' || !/^[\w-]{1,40}$/.test(q.id)) continue; const key = who + '/' + q.id; out.push({ key, id: q.id, who, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: who === state.uid, score: mark(q.score), liked: mine.has(key), likes: n.get(key) || 0 }); }
-  for (const q of web || []) out.push({ key: 'web/' + q.id, id: q.id, web: true, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: !!q.mine, score: mark(q.score), talks: Number(q.talks) || 0, liked: !!q.liked, likes: Number(q.likes) || 0 });
+  for (const q of web || []) out.push({ key: 'web/' + q.id, id: q.id, web: true, name: String(q.name || '이름 없는 개완').slice(0, 16), at: Number(q.at) || 0, mine: !!q.mine, award: String(q.award || '').slice(0, 12), house: !!q.house, score: mark(q.score), talks: Number(q.talks) || 0, liked: !!q.liked, likes: Number(q.likes) || 0 });
   return out;
 }
 export function photo(it) {

@@ -5,22 +5,24 @@ export const THUMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11
 const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-4 4v-4H4z"/></svg>';
 export function ago(at) { const m = Math.floor((Date.now() - at) / 60000), d = new Date(at); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : m < 10080 ? Math.floor(m / 1440) + '일 전' : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; }
 
+// 상은 주인이 저장소에서만 준다. 여기 없는 이름의 상은 맨 뒤에 놓인다
+const AWARDS = ['우리다상', '고운 빛깔상', '기발한 모양상'], rank = q => (AWARDS.indexOf(q.award) + AWARDS.length + 1) % (AWARDS.length + 1), badge = it => it.award || (it.house ? '우리다 작품' : '');
 export function hall({ $, sfx, toast, visit, scoreOf }) {
   // ── 진열장 ── 카드는 한 번 만들고 글자만 고친다. 다시 만들면 사진이 깜박인다
-  let sort = 'new'; const cards = new Map(), found = new Map(), scoreFor = it => it.score ?? found.get(it.key) ?? null;
+  let sort = 'new'; const wonT = el('h3', '', '수상작'), allT = el('h3', '', '모든 작품'), cards = new Map(), found = new Map(), scoreFor = it => it.score ?? found.get(it.key) ?? null;
   const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); const c = e.target.card, { it } = c; Gal.photo(it).then(u => { const i = new Image(); i.alt = ''; i.src = u; c.ph.replaceChildren(i); }).catch(() => {}); need(c); }));
   // 점수 없이 올라온 예전 개완은 입체를 받아 그 자리에서 매긴다
   const asked = new Set(), need = c => { const { it } = c; if (scoreFor(it) != null || asked.has(it.key)) return; asked.add(it.key); Gal.model(it).then(s => { found.set(it.key, scoreOf(s)); fill(c); if (sort === 'score') shelf(); }).catch(() => {}); };
   function make(it) {
-    const box = el('article'), open = el('button', 'open'), ph = el('div', 'ph'), name = el('b'), mark = el('span', 'mark'), foot = el('div', 'acts'), like = el('button', 'like'), talk = el('button', 'talk'), c = { box, open, ph, name, mark, like, talk, it }; for (const b of [open, like, talk]) b.type = 'button'; box.card = c; open.append(ph, name); foot.append(mark, like, talk); box.append(open, foot);
+    const box = el('article'), open = el('button', 'open'), ph = el('div', 'ph'), name = el('b'), tag = el('em', 'tag'), mark = el('span', 'mark'), foot = el('div', 'acts'), like = el('button', 'like'), talk = el('button', 'talk'), c = { box, open, ph, name, tag, mark, like, talk, it }; for (const b of [open, like, talk]) b.type = 'button'; box.card = c; open.append(ph, tag, name); foot.append(mark, like, talk); box.append(open, foot);
     open.onclick = () => visit(c.it, open); talk.onclick = () => visit(c.it, talk, true); like.onclick = async () => { like.disabled = true; const on = !c.it.liked; try { await Gal.like(c.it, on); sfx('like'); } catch (e) { toast(e.say || '다시 해주세요'); } fill(c); }; io.observe(box); return c;
   }
-  function fill(c) { const { it } = c, s = scoreFor(it); c.name.textContent = it.name; c.mark.textContent = s == null ? '' : s + '점'; c.like.innerHTML = THUMB + `<span>${it.likes}</span>`; c.like.setAttribute('aria-label', `${it.name} 추천, 지금 ${it.likes}명`); c.like.setAttribute('aria-pressed', it.liked); c.like.disabled = !Gal.canLike(it); c.talk.hidden = !it.web; c.talk.innerHTML = BUBBLE + `<span>${it.talks || 0}</span>`; c.talk.setAttribute('aria-label', `${it.name} 댓글 ${it.talks || 0}개 보기`); }
+  function fill(c) { const { it } = c, s = scoreFor(it); c.name.textContent = it.name; c.tag.textContent = badge(it); c.tag.hidden = !badge(it); c.box.className = it.award ? 'won' : ''; c.mark.textContent = s == null ? '' : s + '점'; c.like.innerHTML = THUMB + `<span>${it.likes}</span>`; c.like.setAttribute('aria-label', `${it.name} 추천, 지금 ${it.likes}명`); c.like.setAttribute('aria-pressed', it.liked); c.like.disabled = !Gal.canLike(it); c.talk.hidden = !it.web; c.talk.innerHTML = BUBBLE + `<span>${it.talks || 0}</span>`; c.talk.setAttribute('aria-label', `${it.name} 댓글 ${it.talks || 0}개 보기`); }
   function shelf() {
     if ($('gallery').hidden) return; const by = { like: q => q.likes, score: q => scoreFor(q) ?? -1, new: () => 0 }[sort], a = Gal.list().sort((p, q) => by(q) - by(p) || q.at - p.at), box = $('shelf'); $('count').textContent = Gal.state.note || (a.length ? `${a.length}점 전시 중` : ''); document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === sort));
     const keys = new Set(a.map(q => q.key)); for (const [k, c] of cards) if (!keys.has(k)) { io.unobserve(c.box); cards.delete(k); }
     if (!a.length) { box.replaceChildren(el('p', '', Gal.state.mode === 'connecting' ? '전시장을 여는 중이에요…' : '아직 비어 있어요. 첫 개완을 올려 보세요.')); return; }
-    const els = a.map(it => { let c = cards.get(it.key); if (!c) cards.set(it.key, c = make(it)); c.it = it; fill(c); if (sort === 'score') need(c); return c.box; }); if (els.length !== box.children.length || els.some((e, i) => box.children[i] !== e)) box.replaceChildren(...els);
+    const card = it => { let c = cards.get(it.key); if (!c) cards.set(it.key, c = make(it)); c.it = it; fill(c); if (sort === 'score') need(c); return c.box; }, won = a.filter(q => q.award).sort((p, q) => rank(p) - rank(q)), els = won.length ? [wonT, ...won.map(card), allT, ...a.filter(q => !q.award).map(card)] : a.map(card); if (els.length !== box.children.length || els.some((e, i) => box.children[i] !== e)) box.replaceChildren(...els);
   }
 
   // ── 댓글 ──
@@ -42,5 +44,5 @@ export function hall({ $, sfx, toast, visit, scoreOf }) {
     form.onsubmit = async e => { e.preventDefault(); if (t.busy) return; if (!tx.value.trim()) { tx.focus(); toast('댓글을 적어 주세요'); return; } const me = t; me.busy = true; b.disabled = true; try { try { localStorage.setItem(NICK, nk.value.trim()); } catch {} await Gal.say(v, nk.value, tx.value); me.text = ''; if ($('talkText') && t === me) $('talkText').value = ''; sfx('done'); if (t === me) await load(v); } catch (er) { toast(er.say || '다시 해주세요'); } me.busy = false; const now = $('talk')?.querySelector('form button'); if (now) now.disabled = false; };
     b.disabled = !!t.busy;
   }
-  return { shelf, html, bind, sortBy: k => { sort = k; shelf(); }, toTalk: () => { t.go = !t.list; show(); }, leave: () => { t = { key: '' }; } };
+  return { shelf, badge, html, bind, sortBy: k => { sort = k; shelf(); }, toTalk: () => { t.go = !t.list; show(); }, leave: () => { t = { key: '' }; } };
 }
