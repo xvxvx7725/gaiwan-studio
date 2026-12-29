@@ -88,6 +88,8 @@ export function like(it, on) {
   if (it.web) return inOrder(async () => { const n = await call('like', { token, id: it.id, on }), q = web.find(q => q.id === it.id); if (q) Object.assign(q, { liked: on, likes: n }); changed(); });
   return inOrder(() => edit('likes/' + state.uid, 'keys', a => { a = a.filter(k => k !== it.key); return on ? [...a, it.key].slice(-1500) : a; }));
 }
+// 시작과 완성 횟수만 센다. 누가 했는지는 보내지 않는다. 전시 횟수는 저장소가 센다
+export const tally = what => { if (!window.claude?.use && location.hostname !== 'localhost') call('tally', { what }).catch(() => {}); };
 // 올린 사람만 제 작품의 별명을 고칠 수 있다
 export const credit = (it, nick) => inOrder(async () => { await call('credit', { token, id: it.id, nick }); await refresh(); });
 // 댓글은 공개 주소의 전시장에만 있다. 쓴 사람과 그 개완을 올린 사람이 지울 수 있다
