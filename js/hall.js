@@ -70,5 +70,5 @@ export function hall({ $, sfx, toast, visit, scoreOf, room }) {
     form.onsubmit = async e => { e.preventDefault(); if (t.busy) return; if (!tx.value.trim()) { tx.focus(); toast('댓글을 적어 주세요'); return; } const me = t; me.busy = true; b.disabled = true; try { keepNick(nk.value.trim()); await Gal.say(v, nk.value, tx.value); me.text = ''; if ($('talkText') && t === me) $('talkText').value = ''; sfx('done'); if (t === me) await load(v); } catch (er) { toast(er.say || '다시 해주세요'); } me.busy = false; const now = $('talk')?.querySelector('form button'); if (now) now.disabled = false; };
     b.disabled = !!t.busy;
   }
-  return { shelf, about, nick, order: () => shown, admin: () => fairs.pair(), sns: () => okSns, asked: () => { okSns = false; }, field: () => `<div><label for="mk">만든 사람</label><input type="text" id="mk" maxlength="12" placeholder="별명" autocomplete="off"></div>`, put, html, bind, sortBy: k => { sort = k; shelf(); }, toTalk: () => { t.go = !t.list; show(); }, leave: () => { t = { key: '' }; } };
+  return { shelf, about, nick, order: () => shown, admin: () => fairs.pair(), sns: () => okSns, asked: () => { okSns = false; }, put, html, bind, sortBy: k => { sort = k; shelf(); }, toTalk: () => { t.go = !t.list; show(); }, leave: () => { t = { key: '' }; } };
 }

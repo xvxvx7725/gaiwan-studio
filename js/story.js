@@ -1,8 +1,9 @@
 // 자랑할 그림과 영상을 만들고 보여 준다: 스토리 9:16, 피드 4:5, 배경 없는 그림, 짧은 영상.
 // 스토리의 글자는 화면 단추에 가리지 않게 위 250, 아래 340 안쪽에만 둔다.
+import { inApp, outside } from './take.js';
 const NAME = '"Gowun Batang", "Batang", serif', TEXT = '"Pretendard Variable", "Malgun Gothic", sans-serif', SIGN = '우리다  @deepulida', GAME = '나만의 개완 공방', LINK = 'https://xvxvx7725.github.io/gaiwan-studio/';
 export const SIZE = { story: [1080, 1920], feed: [1080, 1350], clear: [1200, 1200], turn: [1080, 1920], make: [1080, 1920] };
-const KINDS = [['story', '스토리'], ['feed', '피드'], ['clear', '배경 없이'], ['turn', '회전 영상'], ['make', '과정 영상']], SECS = { turn: 8, make: 12 };
+const KINDS = [['story', '스토리'], ['feed', '피드'], ['clear', '배경 없이'], ['turn', '회전 영상'], ['make', '과정 영상']], SECS = { turn: 8, make: 12 }, MENU = '안 열리면 화면 위쪽 메뉴(···)에서 외부 브라우저로 열어 주세요.';
 const SAY = { story: '위쪽 빈 곳에 링크 스티커를 붙일 수 있어요.', feed: '피드에 올리기 좋은 4:5 크기예요.', clear: '배경이 투명해서 다른 사진 위에 얹을 수 있어요.', turn: '한 바퀴 도는 8초 영상이에요. 소리는 없어요.', make: '물레부터 가마까지 12초에 담았어요. 소리는 없어요.' };
 const wait = ms => new Promise(f => setTimeout(f, ms)), canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const isFilm = k => k === 'turn' || k === 'make', blobOf = (c, type, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('그림을 만들지 못함')), type, q));
@@ -28,18 +29,22 @@ async function record(c, draw, over, secs, tell, alive) {
 }
 
 export function storyCard({ $, sfx }) {
-  let url = '', file = null, turn = 0, kind = 'story', now = null; const box = $('story'), img = $('storyImg'), go = $('storySave'), note = $('storyNote'); if (!box) return () => {}; // 옛 index.html이 브라우저에 남아 있을 때
+  let out = '', deaf = false, url = '', file = null, turn = 0, kind = 'story', now = null; const box = $('story'), img = $('storyImg'), go = $('storySave'), note = $('storyNote'); if (!box) return () => {}; // 옛 index.html이 브라우저에 남아 있을 때
   const seg = document.createElement('div'), opts = document.createElement('div'), film = document.createElement('video'), live = canvas(9, 16); seg.className = 'chips'; seg.id = 'storyKind'; opts.className = 'row ticks'; Object.assign(film, { id: 'storyFilm', muted: true, loop: true, playsInline: true, autoplay: true, hidden: true }); live.id = 'storyLive'; live.hidden = true; live.setAttribute('aria-label', '영상을 만드는 모습');
   opts.innerHTML = '<label class="tick" for="stN"><input type="checkbox" id="stN" checked><span>작품 이름</span></label><label class="tick" for="stM"><input type="checkbox" id="stM" checked><span>만든 사람</span></label>'; img.before(seg); img.after(film, live, opts); const useN = opts.querySelector('#stN'), useM = opts.querySelector('#stM'); useN.onchange = useM.onchange = () => make();
-  const coarse = () => matchMedia('(pointer: coarse)').matches, phone = () => coarse() && !!navigator.canShare?.({ files: [file] });
+  const coarse = () => matchMedia('(pointer: coarse)').matches, phone = () => coarse() && !deaf && !!navigator.canShare?.({ files: [file] });
   const down = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; a.click(); note.textContent = isFilm(kind) ? '내려받은 영상을 확인해 보세요.' : '저장이 안 되면 그림을 길게 눌러 저장하세요.'; };
   const free = () => { img.removeAttribute('src'); film.removeAttribute('src'); film.load(); if (url) URL.revokeObjectURL(url); url = ''; file = null; };
-  box.addEventListener('close', () => { turn++; free(); now = null; }); go.onclick = async () => { if (!url) return; sfx('snap'); if (!phone()) return down(); try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') down(); } };
+  box.addEventListener('close', () => { turn++; free(); now = null; out = ''; if (location.hash.startsWith('#take=')) history.replaceState(null, '', location.pathname + location.search); }); go.onclick = async () => { if (!url) return; sfx('snap'); if (!phone()) return out ? leave() : down(); try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; if (!out) return down(); deaf = true; label(); } };
+  // 앱 안 브라우저: 만든 개완을 담은 주소로 바깥 브라우저를 연다. 메뉴로 직접 열어도 되도록 지금 주소에도 담아 둔다
+  const leave = () => { const u = outside(out); if (u) location.href = u; else note.textContent = MENU; };
+  const move = document.createElement('button'); move.type = 'button'; move.textContent = '크롬·사파리에서 열기'; move.hidden = true; go.after(move); move.onclick = () => { sfx('tap'); leave(); };
+  function label() { const p = phone(), film = isFilm(kind); go.textContent = p ? (kind === 'story' ? '인스타그램 스토리에 공유하기' : '저장하거나 공유하기') : out ? '크롬·사파리에서 열어 공유하기' : film ? '영상 저장' : '이미지 저장'; move.hidden = !(out && p); note.textContent = out && !p ? '이 앱 안에서는 저장할 수 없어서, 만든 개완 그대로 옮겨 열어요. ' + MENU : file?.type === 'video/webm' ? '이 브라우저는 webm 영상만 만들 수 있어요. 인스타그램에는 휴대폰이나 크롬 새 버전에서 만들어 올려 주세요.' : kind === 'story' ? (p ? '공유 창에서 인스타그램을 고른 뒤 스토리를 누르세요. ' : '저장한 뒤 인스타그램 스토리에 올리세요. ') + SAY.story : SAY[kind]; }
   seg.onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k || k === kind) return; kind = k; sfx('tap'); make(); };
   const link = document.createElement('button'); link.type = 'button'; link.id = 'storyLink'; link.textContent = '스티커에 넣을 게임 링크 복사'; go.after(link); link.onclick = async () => { sfx('tap'); try { await navigator.clipboard.writeText(LINK); link.textContent = '링크를 복사했어요'; } catch { prompt('이 주소를 복사하세요', LINK); } };
   const show = q => { for (const e of [img, film, live]) e.hidden = e !== q; };
   async function make() {
-    if (!now) return; const me = ++turn, q = now, k = kind, [W, H] = SIZE[k], ok = () => me === turn, name = useN.checked ? q.name : '', who = useM.checked && q.maker ? q.maker + ' 만듦' : ''; box.dataset.kind = k; free(); show(img); go.disabled = true; go.textContent = '만드는 중…'; go.className = 'main'; note.textContent = ''; opts.hidden = k === 'clear'; link.hidden = H < 1500; link.textContent = '스티커에 넣을 게임 링크 복사'; opts.lastElementChild.hidden = !q.maker; for (const b of seg.children) b.setAttribute('aria-pressed', b.dataset.k === k);
+    if (!now) return; const me = ++turn, q = now, k = kind, [W, H] = SIZE[k], ok = () => me === turn, name = useN.checked ? q.name : '', who = useM.checked && q.maker ? q.maker + ' 만듦' : ''; box.dataset.kind = k; free(); show(img); go.disabled = true; go.textContent = '만드는 중…'; go.className = 'main'; note.textContent = ''; move.hidden = true; opts.hidden = k === 'clear'; link.hidden = H < 1500; link.textContent = '스티커에 넣을 게임 링크 복사'; opts.lastElementChild.hidden = !q.maker; for (const b of seg.children) b.setAttribute('aria-pressed', b.dataset.k === k);
     let reel = null; try {
       await fonts(name + who); if (!ok()) return; let b;
       if (k === 'clear') b = await blobOf(q.pics.clear ||= q.shoot('clear'), 'image/png');
@@ -47,7 +52,7 @@ export function storyCard({ $, sfx }) {
       else { const pic = new Image(); pic.src = q.pics[k] ||= q.shoot(k); await pic.decode(); const c = canvas(W, H), x = c.getContext('2d'); x.drawImage(pic, 0, 0, W, H); words(x, W, H, name, who); b = await blobOf(c, 'image/jpeg', .92); }
       if (!ok()) return; const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'video/mp4': 'mp4' }[b.type] || 'webm'; file = new File([b], `gaiwan-${k}.${ext}`, { type: b.type }); url = URL.createObjectURL(b);
       if (isFilm(k)) { film.src = url; show(film); film.play().catch(() => {}); } else { img.src = url; img.alt = `${q.name} ${KINDS.find(n => n[0] === k)[1]} 그림`; }
-      go.disabled = false; go.textContent = phone() ? (k === 'story' ? '인스타그램 스토리에 공유하기' : '저장하거나 공유하기') : isFilm(k) ? '영상 저장' : '이미지 저장'; note.textContent = ext === 'webm' ? '이 브라우저는 webm 영상만 만들 수 있어요. 인스타그램에는 휴대폰이나 크롬 새 버전에서 만들어 올려 주세요.' : k === 'story' ? (phone() ? '공유 창에서 인스타그램을 고른 뒤 스토리를 누르세요. ' : '저장한 뒤 인스타그램 스토리에 올리세요. ') + SAY.story : SAY[k];
+      if (inApp && !out && q.carry) try { const u = await q.carry(); if (!ok()) return; out = u; history.replaceState(null, '', location.pathname + location.search + u.slice(u.indexOf('#'))); } catch {} go.disabled = false; label();
     } catch { if (ok()) { show(img); go.textContent = '만들지 못했어요. 다른 모양을 골라 보세요'; } } finally { reel?.end(); }
   }
   // q: { name, maker, pics: 미리 찍은 사진, shoot(kind): 사진 찍기, film(kind): 영상 } up: 전시장에 막 올렸을 때의 안내
