@@ -18,7 +18,7 @@ const load = () => { if (mem) return mem; try { return JSON.parse(localStorage.g
 function store(a) { while (a.length > 90) a.shift(); for (;;) { try { localStorage.setItem(KEY, JSON.stringify(a)); mem = null; return true; } catch { const old = a.slice(0, -1).find(q => q.model); if (!old) { mem = a; return false; } delete old.model; } } }
 
 const WEB = 'https://mgwrxyjeqckairdgjqvu.supabase.co/rest/v1/rpc/gaiwan_', KEY_PUB = 'sb_publishable_BTCJ-62TvgmBAHgrsqB44g_LXT61gWp', ME = 'gaiwan-me-v1', UUID = /^[0-9a-f-]{36}$/;
-let web = null, shows = { admin: false, events: [] }, token = '', asked = 0; const WHY = { too_many: '너무 많이 했어요. 한 시간 뒤에 다시 해주세요', person_full: `한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`, full: '전시장이 가득 찼어요', too_big: '그림이 너무 많아 올릴 수 없어요', gone: '전시에서 내려간 개완이에요', not_yours: '내가 올린 것만 지울 수 있어요', empty: '댓글을 적어 주세요', nick_link: '별명에는 주소(링크)를 적을 수 없어요', no_link: '댓글에는 주소(링크)를 적을 수 없어요', again: '방금 같은 댓글을 남겼어요', closed: '지금은 접수 기간이 아니에요', one_entry: '한 대회에 한 점만 출품할 수 있어요', vote_closed: '지금은 투표 기간이 아니에요', own_vote: '내 작품에는 투표할 수 없어요', vote_net: '이 인터넷 연결에서는 더 투표할 수 없어요', not_admin: '관리자만 할 수 있어요', no_title: '제목을 적어 주세요', bad_time: '날짜 순서를 확인해 주세요', talk_full: '이 개완에는 댓글을 더 달 수 없어요' };
+let web = null, shows = { admin: false, events: [], rooms: null }, token = '', asked = 0; const WHY = { too_many: '너무 많이 했어요. 한 시간 뒤에 다시 해주세요', person_full: `한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`, full: '전시장이 가득 찼어요', too_big: '그림이 너무 많아 올릴 수 없어요', gone: '전시에서 내려간 개완이에요', not_yours: '내가 올린 것만 지울 수 있어요', empty: '댓글을 적어 주세요', nick_link: '별명에는 주소(링크)를 적을 수 없어요', no_link: '댓글에는 주소(링크)를 적을 수 없어요', again: '방금 같은 댓글을 남겼어요', closed: '지금은 접수 기간이 아니에요', no_items: '전시장에 올린 개완이 있어야 열 수 있어요', one_entry: '한 대회에 한 점만 출품할 수 있어요', vote_closed: '지금은 투표 기간이 아니에요', own_vote: '내 작품에는 투표할 수 없어요', vote_net: '이 인터넷 연결에서는 더 투표할 수 없어요', not_admin: '관리자만 할 수 있어요', no_title: '제목을 적어 주세요', bad_time: '날짜 순서를 확인해 주세요', talk_full: '이 개완에는 댓글을 더 달 수 없어요' };
 function whoAmI() { if (token) return; try { token = localStorage.getItem(ME) || ''; } catch {} if (/^[0-9a-f]{32}$/.test(token)) return; token = [...crypto.getRandomValues(new Uint8Array(16))].map(v => v.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(ME, token); } catch {} }
 // 비밀값은 주소에 남지 않게 본문으로만 보낸다
 async function call(f, body, get) {
@@ -28,7 +28,7 @@ async function call(f, body, get) {
 }
 export async function refresh() {
   if (window.claude?.use) return; whoAmI(); const n = ++asked, seen = () => JSON.stringify([web, state, shows]), was = seen();
-  try { const [a, e] = await Promise.all([call('list', { token }), call('events', { token }).catch(() => null)]); if (n !== asked) return; if (e && Array.isArray(e.events)) shows = { admin: !!e.admin, events: e.events.map(q => ({ ...q, title: String(q.title || ''), about: String(q.about || ''), entries: Array.isArray(q.entries) ? q.entries : [] })) }; web = (Array.isArray(a) ? a : []).filter(q => UUID.test(q?.id)); Object.assign(state, { mode: 'shared', write: true, note: '' }); }
+  try { const [a, e, r] = await Promise.all([call('list', { token }), call('events', { token }).catch(() => null), call('rooms', { token }).catch(() => null)]); if (n !== asked) return; const rooms = Array.isArray(r) ? r.filter(q => UUID.test(q?.id)).map(q => ({ id: q.id, name: String(q.name || '이름 없는 공방').slice(0, 16), lead: String(q.lead || ''), ord: Array.isArray(q.ord) ? q.ord.map(String) : [], items: Array.isArray(q.items) ? q.items.map(String) : [], mine: !!q.mine, hidden: !!q.hidden })) : shows.rooms; shows = { ...shows, rooms }; if (e && Array.isArray(e.events)) shows = { rooms, admin: !!e.admin, events: e.events.map(q => ({ ...q, title: String(q.title || ''), about: String(q.about || ''), entries: Array.isArray(q.entries) ? q.entries : [] })) }; web = (Array.isArray(a) ? a : []).filter(q => UUID.test(q?.id)); Object.assign(state, { mode: 'shared', write: true, note: '' }); }
   catch { if (n !== asked) return; Object.assign(state, web ? { note: '새 작품을 불러오지 못했어요' } : { mode: 'local', write: false, note: '공용 전시장에 연결하지 못했어요. 지금 올리면 이 브라우저에만 보관돼요' }); }
   if (seen() !== was) changed(); // 그대로면 다시 그리지 않는다(사진이 깜박인다)
 }
@@ -75,6 +75,8 @@ export function add(name, img, model = null, score = null, maker = '', sns = fal
   if (web) return inOrder(async () => { const id = await call('add', { token, name, img, model, score }); let how = 'shared'; if (maker) try { await call('credit', { token, id, nick: maker }); } catch { how = 'nameless'; } if (sns) try { await call('consent', { token, id, ok: true }); } catch {} await refresh(); return how; });
   return inOrder(async () => { const id = newId(), pic = db.doc(`gaiwans/${state.uid}/img/${id}`); if ((pots.get(state.uid)?.items?.length || 0) >= PER_PERSON) throw err(`한 사람이 ${PER_PERSON}개까지 전시할 수 있어요`); const parts = model ? cut(model) : [], bod = parts.slice(0, 9).map((_, i) => db.doc(`gaiwans/${state.uid}/body/${id}${i ? '.' + i : ''}`)); try { await pic.set({ img }); if (parts.length < 10) for (let i = 0; i < parts.length; i++) await bod[i].set({ n: parts.length, s: parts[i] }); await edit('gaiwans/' + state.uid, 'items', a => [...a, { id, name, at: Date.now(), score }]); } catch (e) { for (const q of [pic, ...bod]) q.delete().catch(() => {}); throw e; } return 'shared'; });
 }
+// 전시하지 않고 내 공방에만 둔다. 자리가 없으면 다른 것을 지우지 않고 알려 준다
+export function hold(name, img, model, score, maker = '') { const a = load(); if (a.length >= 90) throw err('이 브라우저에는 아흔 점까지 보관할 수 있어요'); a.push({ id: newId(), name, img, model, ...(maker && { maker }), score, like: false, at: Date.now(), keep: 1 }); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { throw err('이 브라우저의 보관 자리가 모자라요. 보관한 개완을 몇 점 내리고 다시 해주세요'); } mem = null; changed(); }
 export async function share(it) { await add(it.name, it.img, it.model, it.score ?? null, it.maker); store(load().filter(q => q.id !== it.id)); changed(); }
 export const canRemove = it => it.local || (canShare() && (it.mine || state.owner));
 export function remove(it) {
@@ -99,10 +101,11 @@ const FAV = 'gaiwan-fav-v1'; let favs = null; const favSet = () => { if (!favs) 
 export const isFav = it => favSet().has(it.key);
 export function fav(it) { const s = favSet(), on = !s.has(it.key); on ? s.add(it.key) : s.delete(it.key); try { localStorage.setItem(FAV, JSON.stringify([...s].slice(-600))); } catch {} changed(); return on; }
 // 기획전과 대회
-export const events = () => shows.events, isAdmin = () => shows.admin;
+export const events = () => shows.events, isAdmin = () => shows.admin, rooms = () => shows.rooms, roomOf = it => it?.web && shows.rooms?.find(q => !q.hidden && !q.mine && q.items.includes(it.id)) || null;
 const then = (f, body) => inOrder(async () => { const r = await call(f, { token, ...body }); await refresh(); return r; });
 export const enter = (event, id, note) => then('enter', { event, id, note }), withdraw = (event, id) => then('withdraw', { event, id }), vote = (event, id) => then('vote', { event, id });
-export const admin = { ask: () => { whoAmI(); return call('admin_ask', { token }); }, item: (id, what, val) => then('admin_item', { id, what, val: String(val) }), event: q => then('admin_event', q), show: (event, id, on) => then('admin_show', { event, id, on }) };
+export const roomSet = (name, lead, ord) => then('room_set', { name, lead, ord }), roomClose = () => then('room_close', {});
+export const admin = { room: (id, hidden) => then('admin_room', { id, hidden }), ask: () => { whoAmI(); return call('admin_ask', { token }); }, item: (id, what, val) => then('admin_item', { id, what, val: String(val) }), event: q => then('admin_event', q), show: (event, id, on) => then('admin_show', { event, id, on }) };
 // 댓글은 공개 주소의 전시장에만 있다. 쓴 사람과 그 개완을 올린 사람이 지울 수 있다
 export const talks = async it => { const a = await call('talks', { token, id: it.id }); return (Array.isArray(a) ? a : []).map(q => ({ id: String(q.id), nick: String(q.nick || '손님'), body: String(q.body || ''), at: Number(q.at) || 0, maker: !!q.maker, can: !!q.can })); };
 const post = (it, nick, body) => inOrder(() => call('say', { token, id: it.id, nick, body })), unsay = id => inOrder(() => call('unsay', { token, id }));

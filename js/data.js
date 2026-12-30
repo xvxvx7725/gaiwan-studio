@@ -46,7 +46,7 @@ export const PIGS = {
   c1: { n: '짙은 코발트', raw: '#3b3e48', r: '#17307f', o: '#152a6b' }, c2: { n: '코발트', raw: '#6a6d76', r: '#3558b4', o: '#3353a4' }, c3: { n: '옅은 코발트', raw: '#9b9da2', r: '#7d9cd6', o: '#7b98cc' }, c4: { n: '물 탄 코발트', raw: '#c0c0c0', r: '#b9cdec', o: '#bccbe6' },
   f1: { n: '철화', raw: '#7b3e2c', r: '#4a2a1c', o: '#7a431f' }, f2: { n: '옅은 철화', raw: '#b0836c', r: '#96683f', o: '#c08a52' }, u1: { n: '구리', raw: '#6f8c78', r: '#b0272d', o: '#3d9a72' },
 };
-export const OVER = { o1: ['주홍', '#d23a24'], o2: ['분홍', '#e88fa6'], o3: ['노랑', '#f2c23b'], o4: ['풀빛', '#3f9a62'], o5: ['하늘', '#5fb2d6'], o6: ['보라', '#7d5aa8'], o7: ['흰색', '#fdfbf5'], o8: ['먹선', '#2b2226'], g: ['금', '#d8a63a'] };
+export const OVER = { o1: ['주홍', '#d23a24'], o2: ['분홍', '#e88fa6'], o3: ['노랑', '#f2c23b'], o4: ['풀빛', '#3f9a62'], o5: ['하늘', '#5fb2d6'], o6: ['보라', '#7d5aa8'], o7: ['흰색', '#fdfbf5'], o8: ['먹선', '#2b2226'], g: ['금', '#d8a63a'], s: ['은', '#c4cad0'] };
 export const rawGlaze = g => g.hx ? css(mix(hex(g.hx), [225, 220, 212], .55)) : g.fe > 3 ? '#b07a5c' : g.cu > .1 ? '#b9cdbf' : g.co > .3 ? '#b8b4c4' : g.fe > .3 ? '#ddd0c2' : '#f4f1ec';
 export const pigColor = (k, fired, R) => { if (k[0] === '#') return fired ? k : css(mix(hex(k), [150, 146, 142], .35)); const p = PIGS[k]; return p ? fired ? css(mix(hex(p.o), hex(p.r), k === 'u1' ? smooth(.3, .65, R) : R)) : p.raw : OVER[k]?.[1] || '#000'; };
 
