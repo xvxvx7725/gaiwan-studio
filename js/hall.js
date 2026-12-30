@@ -46,6 +46,11 @@ export function hall({ $, sfx, toast, visit, scoreOf, room }) {
   // ── 만든 사람 별명 ── 적지 않아도 된다. 댓글 별명과 같은 것을 쓴다
   let okSns = false; const field = (id, note) => `<label for="${id}">만든 사람 별명</label><input type="text" id="${id}" maxlength="12" placeholder="안 적어도 돼요" autocomplete="off"><p class="soft">${note}</p>`, SAFE = '모두에게 보여요. 실명이나 연락처는 적지 마세요.', about = v => [badge(v) && v.awardOf ? `${v.awardOf} ${badge(v)}` : badge(v), by(v)].filter(Boolean).join(', ');
   const snsBox = (id, on) => `<label class="tick" for="${id}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span>우리다 인스타그램에 소개해도 좋아요<small>체크하지 않아도 전시할 수 있고, 나중에 바꿀 수 있어요.</small></span></label>`;
+  // 모두에게 보이기 전에 별명과 소개 동의를 한 번 확인한다
+  function put(name, go) {
+    const d = el('dialog', 'ask'); d.setAttribute('aria-label', '전시장에 출품하기'); d.innerHTML = `<h2>전시장에 출품하기</h2><form><p></p>${field('mk3', SAFE)}${snsBox('sns3', okSns)}<div class="row"><button type="button">취소</button><button type="submit" class="main">출품하기</button></div></form>`; d.querySelector('p').textContent = `‘${name}’, 누구나 보고 추천할 수 있게 전시해요.`; document.body.append(d);
+    const i = d.querySelector('#mk3'), s = d.querySelector('#sns3'); i.value = nick(); i.oninput = () => { keepNick(i.value.trim()); if ($('mk')) $('mk').value = i.value; }; s.onchange = () => { okSns = s.checked; }; d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); }; d.querySelector('button').onclick = () => d.close(); d.querySelector('form').onsubmit = e => { e.preventDefault(); d.close(); go(); }; sfx('page'); d.showModal(); d.querySelector('.main').focus();
+  }
   async function load(v) { const me = t; try { const a = await Gal.talks(v); if (t !== me) return; t.list = a; t.err = ''; v.talks = a.length; } catch (e) { if (t !== me) return; t.err = '댓글을 불러오지 못했어요.'; } paint(v); if (t.go) { t.go = 0; show(); } }
   const show = () => $('talk')?.scrollIntoView({ block: 'start' });
   function paint(v) {
@@ -65,5 +70,5 @@ export function hall({ $, sfx, toast, visit, scoreOf, room }) {
     form.onsubmit = async e => { e.preventDefault(); if (t.busy) return; if (!tx.value.trim()) { tx.focus(); toast('댓글을 적어 주세요'); return; } const me = t; me.busy = true; b.disabled = true; try { keepNick(nk.value.trim()); await Gal.say(v, nk.value, tx.value); me.text = ''; if ($('talkText') && t === me) $('talkText').value = ''; sfx('done'); if (t === me) await load(v); } catch (er) { toast(er.say || '다시 해주세요'); } me.busy = false; const now = $('talk')?.querySelector('form button'); if (now) now.disabled = false; };
     b.disabled = !!t.busy;
   }
-  return { shelf, about, nick, order: () => shown, admin: () => fairs.pair(), sns: () => okSns, asked: () => { okSns = false; }, field: () => field('mk', SAFE) + (Gal.canShare() ? snsBox('sns1', okSns) : ''), html, bind, sortBy: k => { sort = k; shelf(); }, toTalk: () => { t.go = !t.list; show(); }, leave: () => { t = { key: '' }; } };
+  return { shelf, about, nick, order: () => shown, admin: () => fairs.pair(), sns: () => okSns, asked: () => { okSns = false; }, field: () => `<div><label for="mk">만든 사람</label><input type="text" id="mk" maxlength="12" placeholder="별명" autocomplete="off"></div>`, put, html, bind, sortBy: k => { sort = k; shelf(); }, toTalk: () => { t.go = !t.list; show(); }, leave: () => { t = { key: '' }; } };
 }

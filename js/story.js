@@ -1,17 +1,22 @@
 // 자랑할 그림과 영상을 만들고 보여 준다: 스토리 9:16, 피드 4:5, 배경 없는 그림, 짧은 영상.
 // 스토리의 글자는 화면 단추에 가리지 않게 위 250, 아래 340 안쪽에만 둔다.
-const NAME = '"Gowun Batang", "Batang", serif', TEXT = '"Pretendard Variable", "Malgun Gothic", sans-serif', SIGN = '우리다  @deepulida';
+const NAME = '"Gowun Batang", "Batang", serif', TEXT = '"Pretendard Variable", "Malgun Gothic", sans-serif', SIGN = '우리다  @deepulida', GAME = '나만의 개완 공방', LINK = 'https://xvxvx7725.github.io/gaiwan-studio/';
 export const SIZE = { story: [1080, 1920], feed: [1080, 1350], clear: [1200, 1200], turn: [1080, 1920], make: [1080, 1920] };
 const KINDS = [['story', '스토리'], ['feed', '피드'], ['clear', '배경 없이'], ['turn', '회전 영상'], ['make', '과정 영상']], SECS = { turn: 8, make: 12 };
-const SAY = { story: '세로로 긴 스토리 크기예요.', feed: '피드에 올리기 좋은 4:5 크기예요.', clear: '배경이 투명해서 다른 사진 위에 얹을 수 있어요.', turn: '한 바퀴 도는 8초 영상이에요. 소리는 없어요.', make: '물레부터 가마까지 12초에 담았어요. 소리는 없어요.' };
+const SAY = { story: '위쪽 빈 곳에 링크 스티커를 붙일 수 있어요.', feed: '피드에 올리기 좋은 4:5 크기예요.', clear: '배경이 투명해서 다른 사진 위에 얹을 수 있어요.', turn: '한 바퀴 도는 8초 영상이에요. 소리는 없어요.', make: '물레부터 가마까지 12초에 담았어요. 소리는 없어요.' };
 const wait = ms => new Promise(f => setTimeout(f, ms)), canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const isFilm = k => k === 'turn' || k === 'make', blobOf = (c, type, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('그림을 만들지 못함')), type, q));
 
-const fonts = s => Promise.race([Promise.all([document.fonts.load(`700 90px ${NAME}`, s), document.fonts.load(`500 42px ${TEXT}`, s + SIGN)]).catch(() => {}), wait(3000)]);
-// 사진 위에 얹는 이름, 만든 사람, 우리다 이름
+const fonts = s => Promise.race([Promise.all([document.fonts.load(`700 90px ${NAME}`, s + GAME), document.fonts.load(`500 42px ${TEXT}`, s + SIGN)]).catch(() => {}), wait(3000)]);
+// 사진 위에 얹는 글자. 세로로 긴 것은 위에 공방 이름, 아래에 작품과 만든 사람을 적고, 공방 이름과 개완 사이(430~690)는 인스타그램 스티커를 붙이도록 비워 둔다
 function words(x, W, H, name, who) {
-  const low = H > 1500 ? 1562 : H - 74, top = low - (name ? 432 : who ? 300 : 230), g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'rgba(24,14,8,0)'); g.addColorStop(name || who ? .45 : .7, `rgba(24,14,8,${name || who ? .6 : .35})`); g.addColorStop(1, `rgba(24,14,8,${name || who ? .8 : .55})`); x.fillStyle = g; x.fillRect(0, top, W, H - top);
-  x.textAlign = 'center'; x.fillStyle = '#fff'; let y = low; x.globalAlpha = .82; x.font = `500 32px ${TEXT}`; x.fillText(SIGN, W / 2, y); x.globalAlpha = 1; y -= 96; if (who) { x.font = `500 42px ${TEXT}`; x.fillText(who, W / 2, y); y -= 76; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); }
+  if (H > 1500) {
+    x.textAlign = 'center'; let g = x.createLinearGradient(0, 0, 0, 760); g.addColorStop(0, 'rgba(24,14,8,.72)'); g.addColorStop(.5, 'rgba(24,14,8,.5)'); g.addColorStop(1, 'rgba(24,14,8,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 760);
+    x.fillStyle = '#fff'; x.font = `700 58px ${NAME}`; x.fillText(GAME, W / 2, 330); x.font = `500 36px ${TEXT}`; x.fillText(SIGN, W / 2, 392); if (!name && !who) return;
+    g = x.createLinearGradient(0, 1240, 0, H); g.addColorStop(0, 'rgba(24,14,8,0)'); g.addColorStop(.4, 'rgba(24,14,8,.6)'); g.addColorStop(1, 'rgba(24,14,8,.8)'); x.fillStyle = g; x.fillRect(0, 1240, W, H - 1240); x.fillStyle = '#fff'; let y = 1550; if (who) { x.font = `500 46px ${TEXT}`; x.fillText(who, W / 2, y); y -= 84; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); } return;
+  }
+  const low = H - 74, top = low - (name ? 432 : who ? 300 : 230), g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'rgba(24,14,8,0)'); g.addColorStop(name || who ? .45 : .7, `rgba(24,14,8,${name || who ? .6 : .35})`); g.addColorStop(1, `rgba(24,14,8,${name || who ? .8 : .55})`); x.fillStyle = g; x.fillRect(0, top, W, H - top);
+  x.textAlign = 'center'; x.fillStyle = '#fff'; let y = low; x.globalAlpha = .82; x.font = `500 32px ${TEXT}`; x.fillText(`${GAME}   ${SIGN}`, W / 2, y); x.globalAlpha = 1; y -= 96; if (who) { x.font = `500 42px ${TEXT}`; x.fillText(who, W / 2, y); y -= 76; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); }
 }
 const TYPES = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4d0028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], videoType = () => typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? '' : TYPES.find(t => MediaRecorder.isTypeSupported(t)) || '';
 // draw(u): 0~1 사이 한 순간을 그린 캔버스. 화면에 보이는 속도 그대로 담는다
@@ -31,9 +36,10 @@ export function storyCard({ $, sfx }) {
   const free = () => { img.removeAttribute('src'); film.removeAttribute('src'); film.load(); if (url) URL.revokeObjectURL(url); url = ''; file = null; };
   box.addEventListener('close', () => { turn++; free(); now = null; }); go.onclick = async () => { if (!url) return; sfx('snap'); if (!phone()) return down(); try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') down(); } };
   seg.onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k || k === kind) return; kind = k; sfx('tap'); make(); };
+  const link = document.createElement('button'); link.type = 'button'; link.id = 'storyLink'; link.textContent = '스티커에 넣을 게임 링크 복사'; go.after(link); link.onclick = async () => { sfx('tap'); try { await navigator.clipboard.writeText(LINK); link.textContent = '링크를 복사했어요'; } catch { prompt('이 주소를 복사하세요', LINK); } };
   const show = q => { for (const e of [img, film, live]) e.hidden = e !== q; };
   async function make() {
-    if (!now) return; const me = ++turn, q = now, k = kind, [W, H] = SIZE[k], ok = () => me === turn, name = useN.checked ? q.name : '', who = useM.checked && q.maker ? q.maker + ' 만듦' : ''; box.dataset.kind = k; free(); show(img); go.disabled = true; go.textContent = '만드는 중…'; go.className = 'main'; note.textContent = ''; opts.hidden = k === 'clear'; opts.lastElementChild.hidden = !q.maker; for (const b of seg.children) b.setAttribute('aria-pressed', b.dataset.k === k);
+    if (!now) return; const me = ++turn, q = now, k = kind, [W, H] = SIZE[k], ok = () => me === turn, name = useN.checked ? q.name : '', who = useM.checked && q.maker ? q.maker + ' 만듦' : ''; box.dataset.kind = k; free(); show(img); go.disabled = true; go.textContent = '만드는 중…'; go.className = 'main'; note.textContent = ''; opts.hidden = k === 'clear'; link.hidden = H < 1500; link.textContent = '스티커에 넣을 게임 링크 복사'; opts.lastElementChild.hidden = !q.maker; for (const b of seg.children) b.setAttribute('aria-pressed', b.dataset.k === k);
     let reel = null; try {
       await fonts(name + who); if (!ok()) return; let b;
       if (k === 'clear') b = await blobOf(q.pics.clear ||= q.shoot('clear'), 'image/png');
@@ -41,12 +47,12 @@ export function storyCard({ $, sfx }) {
       else { const pic = new Image(); pic.src = q.pics[k] ||= q.shoot(k); await pic.decode(); const c = canvas(W, H), x = c.getContext('2d'); x.drawImage(pic, 0, 0, W, H); words(x, W, H, name, who); b = await blobOf(c, 'image/jpeg', .92); }
       if (!ok()) return; const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'video/mp4': 'mp4' }[b.type] || 'webm'; file = new File([b], `gaiwan-${k}.${ext}`, { type: b.type }); url = URL.createObjectURL(b);
       if (isFilm(k)) { film.src = url; show(film); film.play().catch(() => {}); } else { img.src = url; img.alt = `${q.name} ${KINDS.find(n => n[0] === k)[1]} 그림`; }
-      go.disabled = false; go.textContent = phone() ? '저장하거나 공유하기' : isFilm(k) ? '영상 저장' : '이미지 저장'; note.textContent = ext === 'webm' ? '이 브라우저는 webm 영상만 만들 수 있어요. 인스타그램에는 휴대폰이나 크롬 새 버전에서 만들어 올려 주세요.' : SAY[k];
+      go.disabled = false; go.textContent = phone() ? (k === 'story' ? '인스타그램 스토리에 공유하기' : '저장하거나 공유하기') : isFilm(k) ? '영상 저장' : '이미지 저장'; note.textContent = ext === 'webm' ? '이 브라우저는 webm 영상만 만들 수 있어요. 인스타그램에는 휴대폰이나 크롬 새 버전에서 만들어 올려 주세요.' : k === 'story' ? (phone() ? '공유 창에서 인스타그램을 고른 뒤 스토리를 누르세요. ' : '저장한 뒤 인스타그램 스토리에 올리세요. ') + SAY.story : SAY[k];
     } catch { if (ok()) { show(img); go.textContent = '만들지 못했어요. 다른 모양을 골라 보세요'; } } finally { reel?.end(); }
   }
   // q: { name, maker, pics: 미리 찍은 사진, shoot(kind): 사진 찍기, film(kind): 영상 } up: 전시장에 막 올렸을 때의 안내
   return function open(q, up = '') {
-    now = { pics: {}, ...q }; kind = 'story'; $('storyT').textContent = up ? '전시장에 올렸어요' : '이미지와 영상 만들기'; $('storyUp').textContent = up; $('storyUp').hidden = !up; $('storyGo').hidden = !up;
+    now = { pics: {}, ...q }; kind = 'story'; $('storyT').textContent = up ? '전시장에 올렸어요' : '스토리에 공유하기'; $('storyUp').textContent = up; $('storyUp').hidden = !up; $('storyGo').hidden = !up;
     seg.replaceChildren(...KINDS.filter(([k]) => isFilm(k) ? q.film && videoType() && (q.films || ['turn', 'make']).includes(k) : q.shoot || now.pics[k]).map(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; return b; })); if (!box.open) box.showModal(); box.scrollTop = 0; make();
   };
 }

@@ -23,7 +23,7 @@ export function fair({ $, el, sfx, toast, redraw, goCat }) {
   }
   setInterval(() => { if ($('gallery').hidden) return; for (const q of boards.values()) if (q.box.isConnected) { if (q.ph && q.ph !== phase(q.e)) redraw(); q.ph = phase(q.e); q.t.textContent = when(q.e); } }, 20000);
   function submit(e, first) {
-    const a = Gal.list().filter(q => q.web && q.mine && !q.hidden); if (!a.length) { sheet('먼저 개완을 전시해 주세요', el('p', '', '개완을 구운 뒤 ‘모두의 전시장에 올리기’를 누르면 출품할 수 있어요.')); return; }
+    const a = Gal.list().filter(q => q.web && q.mine && !q.hidden); if (!a.length) { sheet('먼저 개완을 전시해 주세요', el('p', '', '개완을 구운 뒤 ‘전시장에 출품하기’로 먼저 전시하면 대회에도 낼 수 있어요.')); return; }
     const pick = el('select'), note = input('textarea', '', { rows: 3, maxLength: 100, placeholder: '어떤 마음으로 만들었는지 적어 주세요 (안 적어도 돼요)' }), go = el('button', 'main', '출품하기'), form = el('form'); for (const q of a) { const o = el('option', '', q.name); o.value = q.id; pick.append(o); } if (first) pick.value = first;
     form.append(field('출품할 개완', pick), field('작품 소개', note), el('p', 'soft', '한 대회에 한 점만 낼 수 있어요. 소개글은 모두에게 보여요.'), go); form.onsubmit = async ev => { ev.preventDefault(); if (await busy(go, () => Gal.enter(e.id, pick.value, note.value))) { box.close(); sfx('done'); toast('출품했어요'); goCat(e.id); } }; sheet(e.title, form);
   }
