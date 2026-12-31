@@ -1,4 +1,5 @@
 // 기획전과 대회, 그리고 주인장만 보는 관리 도구. 무엇을 할 수 있는지는 저장소가 다시 확인한다.
+import * as I18 from './i18n.js';
 import * as Gal from './gallery.js';
 const PRIZES = ['우리다상', '고운 빛깔상', '기발한 모양상', '인기상'];
 const day = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시${d.getMinutes() ? ` ${d.getMinutes()}분` : ''}`; };
@@ -18,18 +19,18 @@ export function fair({ $, el, sfx, toast, redraw, goCat }) {
   const boards = new Map(); const when = e => ({ soon: `${day(e.starts)}에 시작해요`, open: e.kind === 'contest' ? `접수 마감까지 ${left(e.ends)}` : `${day(e.ends)}까지 열려요`, vote: `투표 마감까지 ${left(e.voteEnds)}`, end: '끝난 ' + (e.kind === 'contest' ? '대회예요' : '전시예요') }[phase(e)]);
   function banner(e) {
     let q = boards.get(e.id); if (!q) { q = { box: el('section', 'fair'), h: el('h3'), p: el('p'), t: el('p', 'left'), r: el('div', 'row') }; q.box.append(q.h, q.p, q.t, q.r); boards.set(e.id, q); }
-    q.e = e; q.h.textContent = e.title; q.p.textContent = e.about; q.p.hidden = !e.about; q.t.textContent = when(e); const mine = e.entries.find(n => n.mine), ph = phase(e), sig = JSON.stringify([ph, mine?.item, Gal.isAdmin()]); if (q.sig !== sig) { q.sig = sig; q.r.replaceChildren(...(e.kind === 'contest' && ph === 'open' && !mine ? [button('내 개완 출품하기', () => submit(q.e), 'main')] : []), ...(e.kind === 'contest' && ph === 'open' && mine ? [button('출품 취소하기', ev => { const b = ev.currentTarget; if (!b.dataset.s) { b.dataset.s = 1; b.textContent = '정말 취소할까요?'; return; } busy(b, () => Gal.withdraw(q.e.id, mine.item)); })] : []), ...(Gal.isAdmin() && e.id ? [button('고치기', () => edit(q.e))] : [])); }
+    q.e = e; q.h.translate = q.p.translate = false; q.h.textContent = e.title; q.p.textContent = e.about; q.p.hidden = !e.about; q.t.textContent = when(e); const mine = e.entries.find(n => n.mine), ph = phase(e), sig = JSON.stringify([ph, mine?.item, Gal.isAdmin()]); if (q.sig !== sig) { q.sig = sig; q.r.replaceChildren(...(e.kind === 'contest' && ph === 'open' && !mine ? [button('내 개완 출품하기', () => submit(q.e), 'main')] : []), ...(e.kind === 'contest' && ph === 'open' && mine ? [button('출품 취소하기', ev => { const b = ev.currentTarget; if (!b.dataset.s) { b.dataset.s = 1; b.textContent = '정말 취소할까요?'; return; } busy(b, () => Gal.withdraw(q.e.id, mine.item)); })] : []), ...(Gal.isAdmin() && e.id ? [button('고치기', () => edit(q.e))] : [])); }
     q.r.hidden = !q.r.children.length; return q.box;
   }
   setInterval(() => { if ($('gallery').hidden) return; for (const q of boards.values()) if (q.box.isConnected) { if (q.ph && q.ph !== phase(q.e)) redraw(); q.ph = phase(q.e); q.t.textContent = when(q.e); } }, 20000);
   function submit(e, first) {
     const a = Gal.list().filter(q => q.web && q.mine && !q.hidden); if (!a.length) { sheet('먼저 개완을 전시해 주세요', el('p', '', '개완을 구운 뒤 ‘전시장에 출품하기’로 먼저 전시하면 대회에도 낼 수 있어요.')); return; }
-    const pick = el('select'), note = input('textarea', '', { rows: 3, maxLength: 100, placeholder: '어떤 마음으로 만들었는지 적어 주세요 (안 적어도 돼요)' }), go = el('button', 'main', '출품하기'), form = el('form'); for (const q of a) { const o = el('option', '', q.name); o.value = q.id; pick.append(o); } if (first) pick.value = first;
-    form.append(field('출품할 개완', pick), field('작품 소개', note), el('p', 'soft', '한 대회에 한 점만 낼 수 있어요. 소개글은 모두에게 보여요.'), go); form.onsubmit = async ev => { ev.preventDefault(); if (await busy(go, () => Gal.enter(e.id, pick.value, note.value))) { box.close(); sfx('done'); toast('출품했어요'); goCat(e.id); } }; sheet(e.title, form);
+    const pick = el('select'), note = input('textarea', '', { rows: 3, maxLength: 100, placeholder: '어떤 마음으로 만들었는지 적어 주세요 (안 적어도 돼요)' }), go = el('button', 'main', '출품하기'), form = el('form'); for (const q of a) { const o = el('option', '', I18.name(q.name)); o.translate = false; o.value = q.id; pick.append(o); } if (first) pick.value = first;
+    form.append(field('출품할 개완', pick), field('작품 소개', note), el('p', 'soft', '한 대회에 한 점만 낼 수 있어요. 소개글은 모두에게 보여요.'), go); form.onsubmit = async ev => { ev.preventDefault(); if (await busy(go, () => Gal.enter(e.id, pick.value, note.value))) { box.close(); sfx('done'); toast('출품했어요'); goCat(e.id); } }; sheet(e.title, form); box.querySelector('h2').translate = false;
   }
   // 진열장 카드 아래에 소개글과 투표 단추를 붙인다
   function card(c, cat) {
-    const e = Gal.events().find(q => q.id === cat), n = e?.entries.find(q => q.item === c.it.id); if (!n) { c.note?.remove(); c.vote?.remove(); return; } c.note ||= el('p', 'note'); c.note.textContent = n.note; if (n.note) c.open.after(c.note); else c.note.remove();
+    const e = Gal.events().find(q => q.id === cat), n = e?.entries.find(q => q.item === c.it.id); if (!n) { c.note?.remove(); c.vote?.remove(); return; } c.note ||= el('p', 'note'); c.note.translate = false; c.note.textContent = n.note; if (n.note) c.open.after(c.note); else c.note.remove();
     const ph = phase(e), can = e.kind === 'contest' && (ph === 'open' || ph === 'vote') && !c.it.mine, chosen = e.vote === c.it.id; c.vote ||= button('', () => busy(c.vote, async () => { const { e: ev, on } = c.vote.dataset; await Gal.vote(ev, on ? null : c.it.id); sfx(on ? 'tap' : 'like'); toast(on ? '투표를 취소했어요' : '투표했어요. 한 대회에 한 표예요'); }), 'vote');
     Object.assign(c.vote.dataset, { e: e.id, on: chosen ? 1 : '' }); c.vote.setAttribute('aria-pressed', chosen); c.vote.textContent = (chosen ? '내가 투표한 작품' : can ? '이 작품에 투표' : '') + (n.votes != null ? `${chosen || can ? ', ' : ''}${n.votes}표` : ''); c.vote.disabled = !can; if (c.vote.textContent) c.box.lastElementChild.before(c.vote); else c.vote.remove();
   }

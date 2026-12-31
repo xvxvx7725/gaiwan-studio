@@ -1,5 +1,6 @@
 // 작품 감상 화면. 작품을 크게 보여 주고, 화면을 누르면 모든 단추를 감춘다.
 //   look 감상, bare 작품만, info 점수와 댓글(원래 도구판)
+import * as I18 from './i18n.js';
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = { prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', turn: '<path d="M20 12a8 8 0 1 1-2.600-5.900M20 3v4.500h-4.500"/>', fav: '<path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>', link: '<path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v7.500h14V12"/>', info: '<path d="M4 6h16M4 12h16M4 18h10"/>', bare: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>' };
 export const HEART = svg(I.fav);
@@ -13,7 +14,7 @@ export function viewer({ canvas, Gal, THUMB, sfx, toast, calm, set, turn, tool, 
   document.body.append(box); const $ = q => box.querySelector(q), btn = k => $(`[data-v="${k}"]`);
   const i = () => order().findIndex(q => q.key === v?.key);
   function paint() {
-    if (!v) return; $('h2').textContent = v.name; $('p').textContent = about(v); $('p').hidden = !about(v); $('.go').hidden = !linked; const n = order().length, k = i(); for (const q of ['prev', 'next']) btn(q).hidden = n < 2 || k < 0;
+    if (!v) return; I18.own($('h2'), v.name); $('p').textContent = about(v); $('p').hidden = !about(v); $('.go').hidden = !linked; const n = order().length, k = i(); for (const q of ['prev', 'next']) btn(q).hidden = n < 2 || k < 0;
     for (const [q] of VIEWS) btn('at:' + q).setAttribute('aria-pressed', q === at); btn('turn').setAttribute('aria-pressed', on); btn('fav').setAttribute('aria-pressed', Gal.isFav(v)); btn('link').hidden = !v.web;
     const l = btn('like'); l.innerHTML = `${THUMB}<span>${v.likes}</span>`; l.setAttribute('aria-label', `추천, 지금 ${v.likes}명`); l.setAttribute('aria-pressed', v.liked); l.disabled = !Gal.canLike(v);
   }
@@ -22,8 +23,8 @@ export function viewer({ canvas, Gal, THUMB, sfx, toast, calm, set, turn, tool, 
   const spin = q => { on = q; turn(q); paint(); };
   function step(d) { const a = order(), k = i(); if (a.length < 2 || k < 0) return; const nx = a[(k + d + a.length) % a.length], bs = [btn('prev'), btn('next')]; bs.forEach(q => { q.disabled = true; }); sfx('page'); open(nx).finally(() => bs.forEach(q => { q.disabled = false; })); }
   async function share() {
-    const url = linkTo(v), title = `${v.name} | 나만의 개완 공방`; if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); toast('작품 링크를 복사했어요'); } catch { prompt('이 주소를 복사하세요', url); }
+    const url = linkTo(v), title = I18.tr(`${v.name} | 나만의 개완 공방`); if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); toast('작품 링크를 복사했어요'); } catch { prompt(I18.tr('이 주소를 복사하세요'), url); }
   }
   const act = { prev: () => step(-1), next: () => step(1), bare: () => { go('bare'); if (!told) { told = true; toast('화면을 누르면 단추가 다시 나와요'); } }, at: k => show(k), turn: () => { spin(!on); sfx('tap'); }, info: () => { sfx('tap'); info(); }, link: share, make: () => home(true), more: () => gallery(),
     fav: () => { const q = Gal.fav(v); sfx(q ? 'like' : 'tap'); toast(q ? '찜했어요. 전시장의 ‘찜한 개완’에서 볼 수 있어요' : '찜을 풀었어요'); paint(); },
