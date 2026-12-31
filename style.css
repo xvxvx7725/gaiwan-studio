@@ -111,3 +111,10 @@ dialog { border: 0; border-radius: 14px; background: var(--white); color: var(--
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; } .duo > div { display: grid; gap: 4px; } .duo label { display: block; line-height: 23px; } .duo input { display: block; margin: 0; } .next { display: grid; gap: 8px; } .next button { min-height: 50px; display: flex; align-items: center; gap: 12px; text-align: left; font-weight: 600; } .next button:not(.main) { border-color: var(--blue); color: var(--blue); } .next .main { font-weight: 700; } .next svg { flex: none; } #storyNote, .ask p { word-break: keep-all; }
 #shelf h3 .to { margin-left: 12px; font-size: 14px; min-height: 36px; padding: 4px 12px; }
 [data-stage=room] #panel .row { align-items: center; }
+/* 언어 고르기와 영어, 일본어 줄바꿈 */
+.wait body > :not(#stage) { visibility: hidden; }
+#lang { display: flex; gap: 2px; margin: 10px 0 0 -10px; pointer-events: auto; } #lang button { min-height: 44px; padding: 6px 10px; border: 0; background: none; color: #f3ece2; font-size: 15px; } #lang button:hover { text-decoration: underline; text-underline-offset: 5px; } #lang button[aria-pressed=true] { background: none; font-weight: 700; color: #fff; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+@media (max-width: 760px) { #lang { margin: 6px 0 0; } }
+:root[data-lang=ja] body { font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif; letter-spacing: 0; } :root[data-lang=ja] :is(h2, h3, p, dd, li, b, span, small, #toast, #today) { word-break: normal !important; line-break: strict; }
+:root[data-lang=en] .stats small { display: none; }
+:root:not([data-lang=ko]) :is(.seg, .tools, .tiles) button { white-space: normal; padding-inline: 4px; font-size: 13.500px; line-height: 1.2; overflow-wrap: anywhere; } :root[data-lang=en] .row > button { white-space: normal; }
