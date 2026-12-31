@@ -1278,5 +1278,7 @@ export default {
 "{} 우림": "{^} infusion",
 "뚜껑 빚기": "Make the lid",
 "받침 빚기": "Make the saucer",
-"3D를 불러오지 못했어요. 새로고침해 주세요": "Couldn't load the 3D scene. Please refresh"
+"3D를 불러오지 못했어요. 새로고침해 주세요": "Couldn't load the 3D scene. Please refresh",
+"피드에 공유하기": "Share to feed",
+"배경 없는 이미지": "Image without background"
 };

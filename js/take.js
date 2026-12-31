@@ -5,7 +5,8 @@ export const inApp = /Instagram|Barcelona|FBAN|FBAV|KAKAOTALK|NAVER\(inapp|\bLin
 const flow = async (bytes, way) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(way)).arrayBuffer());
 export async function pack(model, maker = '') {
   const a = await flow(new TextEncoder().encode(JSON.stringify({ model, maker })), new CompressionStream('deflate-raw')); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192));
-  return location.origin + location.pathname + KEY + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let lang = ''; try { lang = localStorage.getItem('gaiwan-lang-v1') || ''; } catch {} // 고른 언어도 함께 옮긴다
+  return location.origin + location.pathname + (/^[a-z]{2}$/.test(lang) ? '?lang=' + lang : '') + KEY + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 // 옮겨 온 개완. 없으면 null. 내용은 받는 쪽에서 model.js의 clean으로 다시 검사한다
 export async function unpack(hash) {
