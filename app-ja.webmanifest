@@ -1,0 +1,29 @@
+{
+ "name": "わたしだけの蓋碗工房",
+ "short_name": "蓋碗工房",
+ "description": "土を選び、ろくろを回し、自分だけの茶器を焼きます。",
+ "lang": "ja",
+ "start_url": "./",
+ "scope": "./",
+ "display": "browser",
+ "background_color": "#4a3a2c",
+ "theme_color": "#4a3a2c",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-mask.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "name": "我的盖碗工坊",
+ "short_name": "盖碗工坊",
+ "description": "选泥、拉坯、烧窑，做一只自己的盖碗。",
+ "lang": "zh-CN",
+ "start_url": "./",
+ "scope": "./",
+ "display": "browser",
+ "background_color": "#4a3a2c",
+ "theme_color": "#4a3a2c",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-mask.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
