@@ -1,28 +1,29 @@
-// 손에 쥔 도구 모양의 커서. 마우스에서만 보인다(손가락으로 만질 때는 커서가 없다).
-const memo = {}, make = (id, x, y, body, back = 'grab') => memo[id] ||= `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#fff" stroke-width="6.500">${body.replace(/fill="[^"]*"/g, 'fill="#fff"').replace(/stroke(-width)?="[^"]*"/g, '')}</g><g stroke="#17233f" stroke-width="1.900">${body}</g></svg>`)}") ${x} ${y}, ${back}`;
-const WOOD = '#d9a566', IRON = '#c3cad3', stick = '<path fill="#d9a566" d="M17 23 35 5c2-2 6 1.500 4 4L21 27z"/>';
+// 윈도우 커서처럼 흰 바탕에 검은 테만 두른 단순한 커서. 마우스에서만 보인다.
+// 고르고 잡고 밀 때는 윈도우와 브라우저가 가진 커서를 그대로 쓰고, 그리는 도구만 같은 모습으로 그린다
+const memo = {}, BK = '#000', one = (d, fill = '#fff', w = 1.5) => `<path d="${d}" fill="${fill}" stroke="${BK}" stroke-width="${w}"/>`, ln = (d, w = 1.5, c = BK) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+// 선만 있는 것은 흰 줄을 깔고 검은 줄을 얹는다
+const both = (d, w = 2) => ln(d, w + 2.6, '#fff') + ln(d, w), CROSS = both('M16 3V12M16 20V29M3 16H12M20 16H29', 1.6);
+const ROD = one('M9.500 18.500 23 5C25 3 29 7 27 9L13.500 22.500Z'), hand = 'M11 15.500V5.300C11 2.600 15 2.600 15 5.300V13L15 11.800C15 9.600 18.600 9.600 18.600 11.800V13.400C18.600 11.400 22 11.400 22 13.600V15C22 13.300 25 13.300 25 15.400V21C25 26.500 22 29 17.500 29 13.500 29 11.800 27.200 10 24.200L6.300 18.300C5 16.100 7.700 14.300 9.300 16.100L11 18Z', point = one(hand) + ln('M15 13V18M18.600 13.600V18M22 15V18.500', 1.2);
+// 이름: 윈도우 커서 이름 하나, 또는 [닿는 자리 x, y, 그림(물감 색), 그림을 못 쓸 때의 커서]
 const all = {
-  // 물감이 묻은 붓. 끝이 닿는 자리다
-  brush: c => make('brush' + c, 4, 40, `${stick}<path fill="${IRON}" d="M14 26l4-4 4 4-4 4z"/><path fill="${c}" d="M4 40c1-7 4-11 10-14l4 4c-3 6-7 9-14 10z"/>`, 'crosshair'),
-  wide: c => make('wide' + c, 6, 38, `${stick}<path fill="${IRON}" d="M12 24l5-5 8 8-5 5z"/><path fill="${c}" d="M12 24l8 8-7 8-9-9z"/>`, 'crosshair'),
-  needle: () => make('needle', 4, 40, `${stick}<path stroke-width="2.600" d="M4 40l13-13"/>`, 'crosshair'),
-  pencil: () => make('pencil', 4, 40, '<path fill="#e9b94a" d="M10 27 31 6l7 7-21 21z"/><path fill="#f6e3c0" d="M10 27l7 7-13 6z"/><path fill="#17233f" d="M6 35l3 3-5 2z"/>', 'crosshair'),
-  eraser: () => make('eraser', 9, 35, '<path fill="#f4b9b4" d="M5 30l9-9 12 12-5 5h-8z"/><path fill="#1c3d8c" d="M14 21 28 7l12 12-14 14z"/>', 'crosshair'),
-  stamp: c => make('stamp' + c, 22, 40, `<path fill="${WOOD}" d="M17 5h10l-1 12 3 7H15l3-7z"/><path fill="${c}" d="M9 24h26v8H9z"/><path d="M12 37h20"/>`, 'crosshair'),
-  pail: c => make('pail' + c, 8, 38, `<path fill="${WOOD}" d="M18 8l20 9-7 18-20-10z"/><path fill="${c}" d="M18 8 9 19c-3 6-3 12-1 19 3-5 3-9 3-13z"/><path d="M20 9c5-7 16-4 17 7"/>`, 'crosshair'),
-  ladle: c => make('ladle' + c, 8, 38, `<path stroke-width="3.200" d="M23 21 39 4"/><path fill="${IRON}" d="M7 18c4 10 15 13 20 5-6 1-13-1-20-5z"/><path fill="${c}" d="M7 18c-2 7-2 13 1 20 3-6 3-10 3-15z"/>`, 'crosshair'),
-  knife: () => make('knife', 9, 35, '<path fill="#d9a566" d="M18 22 36 4l4 4-18 18z"/><circle cx="12" cy="31" r="7.500" stroke-width="3"/>'),
-  fan: () => make('fan', 17, 15, '<path fill="#f7f3e6" d="M17 3c9 0 15 6 15 13s-6 13-15 13S3 23 3 16 8 3 17 3z"/><path stroke="#1c3d8c" d="M17 28V5M17 28 8 9M17 28l10-18"/><path fill="#d9a566" d="M23 27l4-3 13 15-4 3z"/>'),
-  sponge: () => make('sponge', 20, 24, '<path fill="#efc95f" d="M6 17c6-8 25-9 31-1 4 7 1 17-6 18-8 1-15 1-22-1-6-2-7-11-3-16z"/><circle cx="15" cy="21" r="1.500"/><circle cx="24" cy="18" r="1.500"/><circle cx="29" cy="26" r="1.500"/><circle cx="19" cy="28" r="1.500"/>'),
-  finger: () => make('finger', 14, 5, '<path fill="#f7dcc4" d="M11 26V7c0-5 6-5 6 0v13l12 3c4 1 6 4 5 8l-2 7H16L6 27c-2-4 2-6 5-1z"/>'),
-  palm: () => make('palm', 21, 20, '<path fill="#f7dcc4" d="M10 25V12c0-4 5-4 5 0V8c0-4 5-4 5 0V7c0-4 5-4 5 0v3c0-4 5-4 5 0v15l3-4c2-3 6-1 4 2l-7 12c-2 4-4 5-8 5h-4c-6 0-8-5-8-13z"/><path d="M15 12v9M20 8v13M25 10v11"/>'),
-  pinch: () => make('pinch', 11, 11, '<path fill="#f7dcc4" d="M10 9c5-2 8 1 10 5l6 1c8 1 12 6 12 13l-6 11-12-8c-6-2-9-5-10-10l-3-6c-1-3 1-5 3-6z"/><path d="M10 21c3-3 6-4 10-3M20 14l-4 3"/>'),
-  bit: c => make('bit' + c, 10, 10, `<path fill="${c}" d="M10 2l2.500 5 5.500.8-4 4 1 5.500-5-2.600-5 2.600 1-5.500-4-4L7.500 7z"/><path fill="#f7dcc4" d="M19 20c4-2 8 0 11 2 6 2 10 7 10 12l-4 7-13-7c-5-2-8-8-4-14z"/>`),
-  log: () => make('log', 22, 24, '<path fill="#8a5a3a" d="M9 15 33 9c5 1 7 12 2 15L11 31z"/><ellipse fill="#e2bd8a" cx="10" cy="23" rx="6" ry="8"/><path d="M10 19c3 2 3 6 0 8M20 17l10-3"/>'),
-  gate: () => 'ew-resize',
-  kettle: () => make('kettle', 22, 24, '<path fill="#4b5058" d="M10 22c0-5 22-5 22 0l1 12c0 4-24 4-24 0z"/><path fill="#4b5058" d="M32 26c4 0 4-7 9-8l1 3c-4 2-4 11-10 12z"/><path stroke-width="3" d="M11 21C9 5 33 5 31 21"/>'),
-  scoop: () => make('scoop', 20, 24, '<path fill="#fbfaf6" d="M3 20c10 4 26 4 38-2-1 12-9 17-19 17S4 30 3 20z"/><path fill="#8da04c" d="M12 20c3-6 7-7 10-3 4-5 8-3 9 2-6 2-13 3-19 1z"/>'),
-  jug: () => make('jug', 20, 24, '<path fill="#e9f3f3" d="M9 9h21l6-2-5 8v18c0 5-20 5-20 0V15z"/><path fill="#dba845" d="M11 21h20v12c0 5-20 5-20 0z"/><path d="M10 14c-8 0-8 14 1 14"/>'),
-  cup: () => make('cup', 22, 24, '<path fill="#fbfaf6" d="M6 14h32c0 11-6 18-10 19v4H16v-4C12 32 6 25 6 14z"/><path fill="#dba845" d="M9 18h26c-3 4-23 4-26 0z"/>'),
+  orbit: 'default', finger: 'pointer', look: 'pointer', palm: 'grab', fist: 'grabbing', pinch: 'grab', log: 'grab', lid: 'ns-resize', gate: 'ew-resize', kettle: 'grab', scoop: 'grab', jug: 'grab', cup: 'grab',
+  inward: [13, 3, () => point + both('M1.500 4H6.500M4.500 2 6.500 4 4.500 6M25 4H20M22 2 20 4 22 6', 1.3), 'pointer'],
+  outward: [13, 3, () => point + both('M6.500 4H1.500M3.500 2 1.500 4 3.500 6M20 4H25M23 2 25 4 23 6', 1.3), 'pointer'],
+  pencil: [3, 29, () => ROD + one('M9.500 18.500 13.500 22.500 3 29Z') + one('M5.700 24.200 7.600 26.200 3 29Z', BK, 1) + ln('M20 8 24 12', 1.3), 'crosshair'],
+  brush: [3, 29, c => ROD + one('M9.500 18.500 13.500 22.500C12.500 26.500 8.500 29 3 29 3 23.500 5.500 19.500 9.500 18.500Z', c), 'crosshair'],
+  wide: [4, 28, c => one('M14 12.500 22.500 4C24.500 2 30 7.500 28 9.500L19.500 18Z') + one('M9 12 20 23 15.500 27.500 4.500 16.500Z', '#d9d9d9') + one('M4.500 16.500 15.500 27.500 4 28.500Z', c), 'crosshair'],
+  needle: [3, 29, () => both('M3.500 28.500 12 20', 1.4) + ROD, 'crosshair'],
+  knife: [3, 29, () => one('M14 14 24 4C26 2 30 6 28 8L18 18Z', '#555') + one('M14 14 18 18 8 27.500 3 29 5 23Z'), 'crosshair'],
+  eraser: [6, 26, () => one('M4 20.500 19 5.500 28 14.500 15 27.500H10Z') + one('M4 20.500 10.500 14 19.500 23 15 27.500H10Z', '#f4a9a8'), 'crosshair'],
+  sponge: [16, 16, () => one('M6 9H26C28 9 29 10 29 12V21C29 23 28 24 26 24H6C4 24 3 23 3 21V12C3 10 4 9 6 9Z', '#ffe08a') + '<circle cx="9" cy="14" r="1.500"/><circle cx="16" cy="18.500" r="1.800"/><circle cx="23" cy="13.500" r="1.500"/><circle cx="22.500" cy="20" r="1.100"/><circle cx="9.500" cy="20" r="1.100"/>', 'grab'],
+  fan: [14, 11, () => both('M18 17 27 28', 3) + one('M14 2.500A10 9.500 0 1 1 13.990 2.500Z') + ln('M18 18.500 8 7M18 18.500 14 5M18 18.500 20 6', 1.1), 'grab'],
+  stamp: [16, 16, c => CROSS + `<circle cx="25" cy="25" r="4.500" fill="${c}" stroke="#fff" stroke-width="3.600"/><circle cx="25" cy="25" r="4.500" fill="${c}" stroke="#000" stroke-width="1.400"/>`, 'crosshair'],
+  bit: [3, 3, c => one('M3 3V21.500L7.500 17.500 10.500 24.500 14 23 11 16H17Z') + `<circle cx="23" cy="23" r="5.500" fill="${c}" stroke="#000" stroke-width="1.500"/>`, 'copy'],
+  pail: [4, 27, c => one('M13 4 28 15 18 27 6 14.500Z') + ln('M13 4C12 1.500 16.500 1 18 7.500L18.500 12', 1.5) + one('M6 14.500C3.500 19 2 22.500 2 25 2 29 7 29 7 25 7 22 6.500 18 6 14.500Z', c), 'crosshair'],
+  ladle: [5, 27, c => both('M17 14 28 3', 2.4) + one('M5 12H21C21 18 18 21 13 21S5 18 5 12Z') + one('M5 14C2.500 19 2 22 2 24.500 2 28.500 8 28.500 8 24.500 8 21.500 7 18 5 14Z', c), 'crosshair'],
+  dropper: [3, 29, c => one('M6.500 20 17 9.500 22.500 15 12 25.500 7 26.500 3 29 5.500 25Z') + one('M6 21.500 9.500 18 17 20.500 12 25.500 7 26.500 3 29 5.500 25Z', c, 1.2) + one('M14.500 8 16.500 6 19 8.500 22.500 4.500C25.500 1.500 30.500 6.500 27.500 9.500L23.500 13 26 15.500 24 17.500Z', '#333'), 'crosshair'],
 };
-export const cursor = (name, c = '#1c3d8c') => all[name] ? all[name](c) : name;
+export const cursor = (name, c = '#1c3d8c') => { const q = all[name]; if (!q) return name; if (!q.pop) return q; return memo[name + (q[2].length ? c : '')] ||= `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round">${q[2](c)}</svg>`)}") ${q[0]} ${q[1]}, ${q[3]}`; };
+export const NAMES = Object.keys(all);
+// 그림판 밖에서 쓰는 커서: 작품 들여다보기, 내 무늬 그리기
+for (const [k, n] of [['look', 'look'], ['line', 'brush'], ['fill', 'wide']]) document.documentElement.style.setProperty('--cur-' + k, cursor(n));

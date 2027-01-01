@@ -54,5 +54,5 @@ export function fair({ $, el, sfx, toast, redraw, goCat }) {
   }
   function manage() { return button('+ 대회·기획전 열기', () => edit(null)); }
   async function pair() { try { const c = await Gal.admin.ask(); if (c === 'ok') { toast('이 기기는 이미 관리자예요'); return; } sheet('관리자 기기 등록', el('p', 'code', `${c.slice(0, 4)}-${c.slice(4)}`), el('p', '', '이 번호를 Claude에게 알려 주세요. 등록이 끝나면 새로고침하세요. 번호는 하루 동안 쓸 수 있어요.')); } catch (e) { fail(e); } }
-  return { banner, card, enter, tools, bind, manage, pair };
+  return { kit: { el, button, busy, sheet, close: () => box.close(), field, input, toast, sfx }, banner, card, enter, tools, bind, manage, pair };
 }

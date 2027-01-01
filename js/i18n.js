@@ -31,7 +31,7 @@ export function tr(s) {
   if (!dict || typeof s !== 'string' || !HAN.test(s) || done.has(s)) return s; let v = memo.get(s); if (v == null) { if (memo.size > 3000) memo.clear(); memo.set(s, v = go(s)); if (v !== s && HAN.test(v)) done.add(v); } return v;
 }
 // 사람이 지은 이름은 그대로 두고, 게임이 붙여 준 이름만 바꾼다
-const GIVEN = ['이름 없는 개완', '이름 없는 공방', '이름 없는 도공', '나의 공방', '내 공방', '손님'], BASE = new Set(['백자토', '석기토', '자사토', '투명유', '무유', '색유', '제람', '진사', '얼룩진 구리유', '녹유', '빙렬', '영청', '상아빛 유약', '청자', '황유', '천목', '철결정유', '짙은 코발트', '모란']);
+const GIVEN = ['이름 없는 개완', '이름 없는 공방', '이름 없는 도공', '나의 공방', '내 공방', '손님'], BASE = new Set(['백자토', '덕화 백자토', '석기토', '분청토', '건요 흙', '자사토', '주니', '단니', '건수 자토', '시가라키 흙', '투명유', '무유', '색유', '제람', '진사', '얼룩진 구리유', '녹유', '빙렬', '영청', '상아빛 유약', '청자', '황유', '천목', '철결정유', '짙은 코발트', '모란']);
 export function name(s) {
   if (!dict || typeof s !== 'string' || !HAN.test(s)) return s; if (GIVEN.includes(s)) return exact(s) ?? s;
   let m = s.match(/^(.+) 개완$/), t = m && BASE.has(m[1].replace(/^빙렬 /, '')) && tr(m[1]); if (t) return lang === 'ja' ? `${t}の蓋碗` : lang === 'zh' ? `${t}盖碗` : `${t.replace(/ glaze$/, '')} gaiwan`;
@@ -52,6 +52,16 @@ if (dict) {
   const walk = n => { if (n.nodeType === 3) return text(n); if (n.nodeType !== 1) return; attrs(n); for (const e of n.querySelectorAll('[aria-label],[placeholder],[title],[alt]')) attrs(e); const w = document.createTreeWalker(n, 4); while (w.nextNode()) text(w.currentNode); };
   document.title = tr(document.title); walk(document.body);
   new MutationObserver(list => { for (const m of list) if (m.type === 'attributes') attrs(m.target); else if (m.type === 'characterData') text(m.target); else m.addedNodes.forEach(walk); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+}
+// 한국어는 낱말에서 줄을 넘기되, 붙여 읽는 말은 떼어 놓지 않는다: '빈 곳', '할 수 있어요', '보여 주세요'
+if (!dict) {
+  const END = '(?:은|는|이|가|을|를|도|만|에|로|의|씩|마다|까지|부터|에서|으로|예요|이에요|이나|과|와)?(?=[\\s.,!?)’]|$)';
+  const NEAR = [/(?<=(?:^|[\s(‘])(?:그|이|저|한|두|세|네|첫|빈|새|온|더|덜|안|못|잘|꼭|꾹|톡|막|갓|몇|각|옛|맨|약)) (?=[가-힣])/g,
+    new RegExp('(?<=[가-힣\\d]) (?=(?:수|것|거|곳|때|줄|뿐|만큼|적|듯|채|데|쪽|번|번째|가지|개|점|장|초|분|획|군데|동안|뒤|전)' + END + ')', 'g'),
+    /(?<=[가-힣](?:아|어|여|워|와|려|켜|춰|러|려|해|고|지|려고)|[가-힣]{2}[가져써내대]) (?=(?:주|보|두|있|없|않|싶|드려|드리|버리|버려|못|놓|말)[가-힣]{0,4}(?=[\s.,!?)]|$))/g, new RegExp('(?<=[은는운른린큰긴인]) (?=(?:불|흙|물|금|실|잔|차|굽|색|벽|손|힘|빛|붓|칼|맛|향)' + END + ')', 'g'), /(?<=수(?:도|는|가)?) (?=(?:있|없)[가-힣]{0,4})/g];
+  const text = n => { const v = n.data; if (!v.includes(' ') || !HAN.test(v) || n.parentElement?.closest('script,style,textarea,[translate=no]')) return; let t = v; for (const r of NEAR) t = t.replace(r, '\u00a0'); if (t !== v) n.data = t; };
+  const walk = n => { if (n.nodeType === 3) return text(n); if (n.nodeType !== 1) return; const w = document.createTreeWalker(n, 4); while (w.nextNode()) text(w.currentNode); };
+  walk(document.body); new MutationObserver(list => { for (const m of list) m.type === 'characterData' ? text(m.target) : m.addedNodes.forEach(walk); }).observe(document.body, { subtree: true, childList: true, characterData: true });
 }
 if (lang === 'ko') root.lang = 'ko';
 root.classList.remove('wait');
