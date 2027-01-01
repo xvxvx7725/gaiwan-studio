@@ -2080,5 +2080,9 @@ export default {
 "꾹 눌러 물 붓기": "Hold to pour",
 "따르기": "Pour out",
 "찻잎 접시를 잔 위로 끌거나 ‘찻잎 넣기’를 눌러요.": "Drag the leaf dish over the cup, or tap “Add leaves”.",
-"방문 통계에 쿠키(구글 애널리틱스)를 써요.": "We use cookies (Google Analytics) to count visits."
+"방문 통계에 쿠키(구글 애널리틱스)를 써요.": "We use cookies (Google Analytics) to count visits.",
+"선반 사진 저장하기": "Save shelf photo",
+"개완을 올리는 중…": "Setting out your gaiwans…",
+"개완을 다 올리지 못했어요. 다시 해주세요": "Couldn’t set out every gaiwan. Please try again",
+"이 앱 안에서는 저장이 안 될 수 있어요. 그럴 때는 이미지를 길게 누르거나 화면을 캡처해 주세요.": "Saving may not work inside this app. If so, press and hold the image or take a screenshot."
 };
