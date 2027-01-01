@@ -1,4 +1,4 @@
-// 방문 기록(Google 애널리틱스). 좋다고 한 브라우저에서만 불러온다. 만든 개완이나 별명은 보내지 않는다.
+// 방문 기록(Google 애널리틱스). 묻지 않고 세며, 거절한 브라우저에서는 불러오지 않는다. 먼저 동의를 받아야 하는 유럽에서만 첫 화면에서 묻고, 설정 창에 바꾸는 단추를 둔다. 만든 개완이나 별명은 보내지 않는다.
 // 파일 이름에 통계를 뜻하는 말을 쓰지 않는다. 광고 차단기가 이 파일을 막으면 게임까지 멈추기 때문이다.
 const KEY = 'gaiwan-guest-v1', TAG = 'GTM-P3RLVR62', GA = 'G-Q11KG9PGB6', off = !!window.claude?.use || location.hostname === 'localhost';
 let on = false, loaded = false; const came = location.search; const $ = id => document.getElementById(id), read = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
@@ -15,6 +15,6 @@ function stop() { on = false; window['ga-disable-' + GA] = true; for (const c of
 // 만들기 단계. 이름은 make_start, make_wheel … make_finish, make_exhibit
 export const step = (what, easy) => { if (on) gtag('event', 'make_' + what, { game_lang: document.documentElement.dataset.lang, ...(easy !== undefined && { path: easy ? 'easy' : 'full' }) }); };
 if (!off) {
-  const show = ask => { $('guest').hidden = !ask; $('guestSet').hidden = ask; }, pick = v => { try { localStorage.setItem(KEY, v); } catch {} v === 'yes' ? load() : stop(); show(false); };
-  $('guestYes').onclick = () => pick('yes'); $('guestNo').onclick = () => pick('no'); $('guestSet').onclick = () => show(true); const v = read(); show(!v); if (v === 'yes') load();
+  const eu = /^(Europe|Arctic)\/|^Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe|Faeroe)|^Asia\/(Nicosia|Famagusta)|^Africa\/Ceuta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''), show = ask => { $('guest').hidden = !ask; $('guestSet').hidden = ask || !eu; }, pick = v => { try { localStorage.setItem(KEY, v); } catch {} v === 'yes' ? load() : stop(); show(false); };
+  $('guestYes').onclick = () => pick('yes'); $('guestNo').onclick = () => pick('no'); $('guestSet').onclick = () => show(true); const v = read(); show(!v && eu); if (v === 'yes' || !v && !eu) load();
 }
