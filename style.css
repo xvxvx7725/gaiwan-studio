@@ -283,7 +283,8 @@ dialog { border-radius: 24px; padding: 28px 24px 24px; box-shadow: 0 20px 60px r
 #panel .rooms button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 12px; background: none; color: var(--soft); font-size: 14px; line-height: 1.15; }
 #panel .rooms button[aria-pressed=true] { background: #fff; color: var(--blue); font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
 .rooms svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#panel .nameplate { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; border-radius: 14px; }
+#panel .nameplate { display: flex; align-items: center; gap: 12px; width: 100%; height: auto; min-height: 64px; padding: 12px 14px; text-align: left; border-radius: 14px; }
+#panel .row > .soft + button { margin-top: 0; }
 .nameplate > span:last-child { display: grid; gap: 1px; min-width: 0; flex: 1; }
 .nameplate span > b { font-size: 17px; line-height: 1.25; word-break: keep-all; }
 .nameplate small { font-size: 14px; font-weight: 500; color: var(--soft); }
