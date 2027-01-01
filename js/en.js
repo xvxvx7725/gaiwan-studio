@@ -2079,5 +2079,6 @@ export default {
 "찻잎 넣기": "Add leaves",
 "꾹 눌러 물 붓기": "Hold to pour",
 "따르기": "Pour out",
-"찻잎 접시를 잔 위로 끌거나 ‘찻잎 넣기’를 눌러요.": "Drag the leaf dish over the cup, or tap “Add leaves”."
+"찻잎 접시를 잔 위로 끌거나 ‘찻잎 넣기’를 눌러요.": "Drag the leaf dish over the cup, or tap “Add leaves”.",
+"방문 통계에 쿠키(구글 애널리틱스)를 써요.": "We use cookies (Google Analytics) to count visits."
 };
