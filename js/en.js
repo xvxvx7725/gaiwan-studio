@@ -1280,5 +1280,13 @@ export default {
 "받침 빚기": "Make the saucer",
 "3D를 불러오지 못했어요. 새로고침해 주세요": "Couldn't load the 3D scene. Please refresh",
 "피드에 공유하기": "Share to feed",
-"배경 없는 이미지": "Image without background"
+"배경 없는 이미지": "Image without background",
+"사진·영상 저장하기": "Save photo or video",
+"기기에 저장하기": "Save to this device",
+"공유하기": "Share",
+"크롬·사파리에서 열어 저장하기": "Open in Chrome or Safari to save",
+"저장한 파일은 갤러리나 다운로드 폴더에서 확인하세요.": "Look for the file in your gallery or Downloads folder.",
+"단추를 누른 뒤 ‘이미지 저장’을 고르면 사진 앱에 들어가요.": "Tap the button, then choose “Save Image” to add it to Photos.",
+"단추를 누른 뒤 ‘비디오 저장’을 고르면 사진 앱에 들어가요.": "Tap the button, then choose “Save Video” to add it to Photos.",
+"내려받은 파일을 확인해 보세요.": "Check the file you downloaded."
 };

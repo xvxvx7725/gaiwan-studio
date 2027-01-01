@@ -31,23 +31,26 @@ async function record(c, draw, over, secs, tell, alive) {
 }
 
 export function storyCard({ $, sfx }) {
-  let out = '', deaf = false, url = '', file = null, turn = 0, kind = 'story', now = null, added = false; const box = $('story'), img = $('storyImg'), go = $('storySave'), note = $('storyNote'); if (!box) return () => {}; // 옛 index.html이 브라우저에 남아 있을 때
+  let out = '', deaf = false, url = '', file = null, turn = 0, kind = 'story', now = null, added = false, save = false; const box = $('story'), img = $('storyImg'), go = $('storySave'), note = $('storyNote'); if (!box) return () => {}; // 옛 index.html이 브라우저에 남아 있을 때
   const seg = document.createElement('div'), opts = document.createElement('div'), film = document.createElement('video'), live = canvas(9, 16); seg.className = 'chips'; seg.id = 'storyKind'; opts.className = 'row ticks'; Object.assign(film, { id: 'storyFilm', muted: true, loop: true, playsInline: true, autoplay: true, hidden: true }); live.id = 'storyLive'; live.hidden = true; live.setAttribute('aria-label', '영상을 만드는 모습');
   opts.innerHTML = '<label class="tick" for="stN"><input type="checkbox" id="stN" checked><span>작품 이름</span></label><label class="tick" for="stM"><input type="checkbox" id="stM" checked><span>만든 사람</span></label>'; img.before(seg); img.after(film, live, opts); const useN = opts.querySelector('#stN'), useM = opts.querySelector('#stM'); useN.onchange = useM.onchange = () => make();
   const coarse = () => matchMedia('(pointer: coarse)').matches, phone = () => coarse() && !deaf && !!navigator.canShare?.({ files: [file] });
-  const down = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; a.click(); note.textContent = isFilm(kind) ? '내려받은 영상을 확인해 보세요.' : '저장이 안 되면 그림을 길게 눌러 저장하세요.'; };
+  const down = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; a.click(); note.textContent = coarse() ? '저장한 파일은 갤러리나 다운로드 폴더에서 확인하세요.' : '내려받은 파일을 확인해 보세요.'; };
   const free = () => { img.removeAttribute('src'); film.removeAttribute('src'); film.load(); if (url) URL.revokeObjectURL(url); url = ''; file = null; };
-  box.addEventListener('close', () => { turn++; free(); now = null; out = ''; if (location.hash.startsWith('#take=')) history.replaceState(null, '', location.pathname + location.search); }); go.onclick = async () => { if (!url) return; sfx('snap'); if (!phone()) return out ? leave() : down(); try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; if (!out) return down(); deaf = true; label(); } };
+  box.addEventListener('close', () => { turn++; free(); now = null; out = ''; if (location.hash.startsWith('#take=')) history.replaceState(null, '', location.pathname + location.search); }); const send = go.onclick = async () => { if (!url) return; sfx('snap'); if (!phone()) return out ? leave() : down(); try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; if (!out) return down(); deaf = true; label(); } };
   // 앱 안 브라우저: 만든 개완을 담은 주소로 바깥 브라우저를 연다. 메뉴로 직접 열어도 되도록 지금 주소에도 담아 둔다
-  const here = () => kind === 'story' ? out : out + '~' + kind; // 고른 탭도 함께 옮긴다
+  const here = () => save ? out + '~save:' + kind : kind === 'story' ? out : out + '~' + kind; // 고른 탭도 함께 옮긴다
   const leave = () => { const u = outside(here()); if (u) location.href = u; else note.textContent = MENU; };
-  const move = document.createElement('button'); move.type = 'button'; move.textContent = '크롬·사파리에서 열기'; move.hidden = true; go.after(move); move.onclick = () => { sfx('tap'); leave(); };
-  function label() { const p = phone(), film = isFilm(kind); go.textContent = p ? (kind === 'story' ? '인스타그램 스토리에 공유하기' : '저장하거나 공유하기') : out ? '크롬·사파리에서 열어 공유하기' : film ? '영상 저장' : '이미지 저장'; move.hidden = !(out && p); note.textContent = out && !p ? '이 앱 안에서는 저장할 수 없어서, 만든 개완 그대로 옮겨 열어요. ' + MENU : file?.type === 'video/webm' ? '이 브라우저는 webm 영상만 만들 수 있어요. 인스타그램에는 휴대폰이나 크롬 새 버전에서 만들어 올려 주세요.' : kind === 'story' ? (p ? '공유 창에서 인스타그램을 고른 뒤 스토리를 누르세요. ' : '저장한 뒤 인스타그램 스토리에 올리세요. ') + SAY.story : SAY[kind]; }
+  const move = document.createElement('button'); move.type = 'button'; move.textContent = '크롬·사파리에서 열어 저장하기'; move.hidden = true; go.after(move); move.onclick = () => { sfx('tap'); leave(); };
+  // 휴대폰에서는 공유와 저장을 나눠 둔다. 아이폰은 공유 창의 '이미지 저장'으로만 사진 앱에 넣을 수 있다
+  const keep = document.createElement('button'), IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1, how = () => isFilm(kind) ? '단추를 누른 뒤 ‘비디오 저장’을 고르면 사진 앱에 들어가요.' : '단추를 누른 뒤 ‘이미지 저장’을 고르면 사진 앱에 들어가요.'; keep.type = 'button'; keep.id = 'storyKeep'; keep.textContent = '기기에 저장하기'; keep.hidden = true; go.after(keep);
+  keep.onclick = () => { if (!url) return; if (IOS) { note.textContent = how(); return send(); } sfx('snap'); down(); };
+  function label() { const p = phone(), film = isFilm(kind); keep.hidden = !p || !!out; if (save && !keep.hidden) { go.before(keep); keep.className = 'main'; go.className = ''; } else { go.after(keep); keep.className = ''; } go.textContent = p ? (kind === 'story' && !save ? '인스타그램 스토리에 공유하기' : '공유하기') : out ? (save ? '크롬·사파리에서 열어 저장하기' : '크롬·사파리에서 열어 공유하기') : film ? '영상 저장' : '이미지 저장'; move.hidden = !(out && p); note.textContent = out && !p ? '이 앱 안에서는 저장할 수 없어서, 만든 개완 그대로 옮겨 열어요. ' + MENU : file?.type === 'video/webm' ? '이 브라우저는 webm 영상만 만들 수 있어요. 인스타그램에는 휴대폰이나 크롬 새 버전에서 만들어 올려 주세요.' : save && IOS && p ? how() : save ? SAY[kind] : kind === 'story' ? (p ? '공유 창에서 인스타그램을 고른 뒤 스토리를 누르세요. ' : '저장한 뒤 인스타그램 스토리에 올리세요. ') + SAY.story : SAY[kind]; }
   seg.onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k || k === kind) return; kind = k; sfx('tap'); make(); };
   const link = document.createElement('button'); link.type = 'button'; link.id = 'storyLink'; link.textContent = '스티커에 넣을 게임 링크 복사'; go.after(link); link.onclick = async () => { sfx('tap'); try { await navigator.clipboard.writeText(LINK); link.textContent = '링크를 복사했어요'; } catch { prompt(I18.tr('이 주소를 복사하세요'), LINK); } };
   const show = q => { for (const e of [img, film, live]) e.hidden = e !== q; };
   async function make() {
-    if (!now) return; const me = ++turn, q = now, k = kind, [W, H] = SIZE[k], ok = () => me === turn, name = useN.checked ? I18.name(q.name) : '', who = useM.checked && q.maker ? I18.tr(q.maker + ' 만듦') : ''; box.dataset.kind = k; $('storyT').textContent = added ? '전시장에 올렸어요' : TITLE[k]; free(); show(img); go.disabled = true; go.textContent = '만드는 중…'; go.className = 'main'; note.textContent = ''; move.hidden = true; opts.hidden = k === 'clear'; link.hidden = H < 1500; link.textContent = '스티커에 넣을 게임 링크 복사'; opts.lastElementChild.hidden = !q.maker; for (const b of seg.children) b.setAttribute('aria-pressed', b.dataset.k === k);
+    if (!now) return; const me = ++turn, q = now, k = kind, [W, H] = SIZE[k], ok = () => me === turn, name = useN.checked ? I18.name(q.name) : '', who = useM.checked && q.maker ? I18.tr(q.maker + ' 만듦') : ''; box.dataset.kind = k; $('storyT').textContent = added ? '전시장에 올렸어요' : save ? '사진·영상 저장하기' : TITLE[k]; free(); show(img); go.disabled = true; go.textContent = '만드는 중…'; go.className = 'main'; note.textContent = ''; move.hidden = keep.hidden = true; opts.hidden = k === 'clear'; link.hidden = H < 1500 || save; link.textContent = '스티커에 넣을 게임 링크 복사'; opts.lastElementChild.hidden = !q.maker; for (const b of seg.children) b.setAttribute('aria-pressed', b.dataset.k === k);
     let reel = null; try {
       await fonts(name + who); if (!ok()) return; let b;
       if (k === 'clear') b = await blobOf(q.pics.clear ||= q.shoot('clear'), 'image/png');
@@ -58,9 +61,9 @@ export function storyCard({ $, sfx }) {
       if (inApp && q.carry) try { const u = out || await q.carry(); if (!ok()) return; out = u; history.replaceState(null, '', location.pathname + location.search + here().slice(u.indexOf('#'))); } catch {} go.disabled = false; label();
     } catch { if (ok()) { show(img); go.textContent = '만들지 못했어요. 다른 모양을 골라 보세요'; } } finally { reel?.end(); }
   }
-  // q: { name, maker, pics: 미리 찍은 사진, shoot(kind): 사진 찍기, film(kind): 영상 } up: 전시장에 막 올렸을 때의 안내
+  // q: { name, maker, pics: 미리 찍은 사진, shoot(kind): 사진 찍기, film(kind): 영상 } up: 전시장에 막 올렸을 때의 안내, first: 먼저 열 탭. 'save'면 저장하러 연 창
   return function open(q, up = '', first = 'story') {
-    now = { pics: {}, ...q }; added = !!up; $('storyUp').textContent = up; $('storyUp').hidden = !up; $('storyGo').hidden = !up;
+    now = { pics: {}, ...q }; added = !!up; save = first.startsWith('save'); if (save) first = first.slice(5) || 'feed'; $('storyUp').textContent = up; $('storyUp').hidden = !up; $('storyGo').hidden = !up;
     seg.replaceChildren(...KINDS.filter(([k]) => isFilm(k) ? q.film && videoType() && (q.films || ['turn', 'make']).includes(k) : q.shoot || now.pics[k]).map(([k, n]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; return b; })); kind = [...seg.children].some(b => b.dataset.k === first) ? first : 'story'; if (!box.open) box.showModal(); box.scrollTop = 0; make();
   };
 }
