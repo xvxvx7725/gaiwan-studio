@@ -16,7 +16,7 @@ export function viewer(o) {
   const i = () => order().findIndex(q => q.key === v?.key);
   function paint() {
     if (!v) return; I18.own($('h2'), v.name); $('p').textContent = about(v); $('p').hidden = !about(v); $('.go').hidden = !linked; $('.brew').hidden = !v.mine; const n = order().length, k = i(); for (const q of ['prev', 'next']) btn(q).hidden = n < 2 || k < 0;
-    for (const [q] of VIEWS) btn('at:' + q).setAttribute('aria-pressed', q === at); btn('turn').setAttribute('aria-pressed', on); btn('fav').setAttribute('aria-pressed', Gal.isFav(v)); btn('link').hidden = !v.web;
+    for (const [q] of VIEWS) btn('at:' + q).setAttribute('aria-pressed', q === at); btn('turn').setAttribute('aria-pressed', on); btn('fav').setAttribute('aria-pressed', Gal.isFav(v)); btn('link').hidden = !v.web; btn('fav').hidden = btn('like').hidden = !!v.gift;
     const l = btn('like'); l.innerHTML = `${THUMB}<span>${v.likes}</span>`; l.setAttribute('aria-label', `추천, 지금 ${v.likes}명`); l.setAttribute('aria-pressed', v.liked); l.disabled = !Gal.canLike(v);
   }
   function go(m) { mode = m; if (m) document.body.dataset.view = m; else delete document.body.dataset.view; box.hidden = m !== 'look'; tool(m === 'info'); redraw(); }

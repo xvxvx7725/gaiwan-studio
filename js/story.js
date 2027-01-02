@@ -2,7 +2,7 @@
 // 스토리의 글자는 화면 단추에 가리지 않게 위 250, 아래 340 안쪽에만 둔다.
 import * as I18 from './i18n.js';
 import { inApp, outside } from './take.js';
-const NAME = I18.serif, TEXT = (I18.lang === 'ja' ? '"Noto Sans JP", ' : I18.lang === 'zh' ? '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", ' : '') + '"Pretendard Variable", "Malgun Gothic", sans-serif', SIGN = I18.tr('우리다  @deepulida'), GAME = I18.tr('나만의 개완 공방'), LINK = 'https://xvxvx7725.github.io/gaiwan-studio/';
+const NAME = I18.serif, TEXT = (I18.lang === 'ja' ? '"Noto Sans JP", ' : I18.lang === 'zh' ? '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", ' : '') + '"Pretendard Variable", "Malgun Gothic", sans-serif', GAME = I18.tr('나만의 개완 공방'), FOOT = GAME + ' · @deepulida', LINK = 'https://xvxvx7725.github.io/gaiwan-studio/';
 export const SIZE = { story: [1080, 1920], feed: [1080, 1350], clear: [1200, 1200], turn: [1080, 1920], make: [1080, 1920] };
 const KINDS = [['story', '스토리'], ['feed', '피드'], ['clear', '배경 없이'], ['turn', '회전 영상'], ['make', '과정 영상']], SECS = { turn: 8, make: 12 }, STUCK = '이 앱 안에서는 저장이 안 될 수 있어요. 그럴 때는 이미지를 길게 누르거나 화면을 캡처해 주세요.', MENU = '안 열리면 화면 위쪽 메뉴(···)에서 외부 브라우저로 열어 주세요.';
 const TITLE = { story: '스토리에 공유하기', feed: '피드에 공유하기', clear: '배경 없는 이미지', turn: '회전 영상', make: '과정 영상' };
@@ -10,16 +10,14 @@ const SAY = { story: '위쪽 빈 곳에 링크 스티커를 붙일 수 있어요
 const wait = ms => new Promise(f => setTimeout(f, ms)), canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const isFilm = k => k === 'turn' || k === 'make', blobOf = (c, type, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('그림을 만들지 못함')), type, q));
 
-const fonts = s => Promise.race([Promise.all([document.fonts.load(`700 90px ${NAME}`, s + GAME), document.fonts.load(`500 42px ${TEXT}`, s + SIGN)]).catch(() => {}), wait(3000)]);
-// 사진 위에 얹는 글자. 세로로 긴 것은 위에 공방 이름, 아래에 작품과 만든 사람을 적고, 공방 이름과 개완 사이(430~690)는 인스타그램 스티커를 붙이도록 비워 둔다
+const fonts = s => Promise.race([Promise.all([document.fonts.load(`700 90px ${NAME}`, s + GAME), document.fonts.load(`500 42px ${TEXT}`, s + FOOT)]).catch(() => {}), wait(3000)]);
+// 사진 위에 얹는 글자. 아래쪽에 작품과 만든 사람을 적고 그 밑에 공방 이름을 작게 붙인다. 세로로 긴 것은 위쪽을 인스타그램 스티커 자리로 비워 둔다
 function words(x, W, H, name, who) {
   if (H > 1500) {
-    x.textAlign = 'center'; let g = x.createLinearGradient(0, 0, 0, 760); g.addColorStop(0, 'rgba(24,14,8,.72)'); g.addColorStop(.5, 'rgba(24,14,8,.5)'); g.addColorStop(1, 'rgba(24,14,8,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 760);
-    x.fillStyle = '#fff'; x.font = `700 58px ${NAME}`; x.fillText(GAME, W / 2, 330); x.font = `500 36px ${TEXT}`; x.fillText(SIGN, W / 2, 392); if (!name && !who) return;
-    g = x.createLinearGradient(0, 1240, 0, H); g.addColorStop(0, 'rgba(24,14,8,0)'); g.addColorStop(.4, 'rgba(24,14,8,.6)'); g.addColorStop(1, 'rgba(24,14,8,.8)'); x.fillStyle = g; x.fillRect(0, 1240, W, H - 1240); x.fillStyle = '#fff'; let y = 1550; if (who) { x.font = `500 46px ${TEXT}`; x.fillText(who, W / 2, y); y -= 84; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); } return;
+    x.textAlign = 'center'; const g = x.createLinearGradient(0, 1240, 0, H); g.addColorStop(0, 'rgba(24,14,8,0)'); g.addColorStop(.4, 'rgba(24,14,8,.6)'); g.addColorStop(1, 'rgba(24,14,8,.8)'); x.fillStyle = g; x.fillRect(0, 1240, W, H - 1240); x.fillStyle = '#fff'; let y = 1560; x.globalAlpha = .86; x.font = `500 32px ${TEXT}`; x.fillText(FOOT, W / 2, y); x.globalAlpha = 1; y -= 88; if (who) { x.font = `500 46px ${TEXT}`; x.fillText(who, W / 2, y); y -= 84; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); } return;
   }
   const low = H - 74, top = low - (name ? 432 : who ? 300 : 230), g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'rgba(24,14,8,0)'); g.addColorStop(name || who ? .45 : .7, `rgba(24,14,8,${name || who ? .6 : .35})`); g.addColorStop(1, `rgba(24,14,8,${name || who ? .8 : .55})`); x.fillStyle = g; x.fillRect(0, top, W, H - top);
-  x.textAlign = 'center'; x.fillStyle = '#fff'; let y = low; x.globalAlpha = .82; x.font = `500 32px ${TEXT}`; x.fillText(`${GAME}   ${SIGN}`, W / 2, y); x.globalAlpha = 1; y -= 96; if (who) { x.font = `500 42px ${TEXT}`; x.fillText(who, W / 2, y); y -= 76; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); }
+  x.textAlign = 'center'; x.fillStyle = '#fff'; let y = low; x.globalAlpha = .82; x.font = `500 32px ${TEXT}`; x.fillText(FOOT, W / 2, y); x.globalAlpha = 1; y -= 96; if (who) { x.font = `500 42px ${TEXT}`; x.fillText(who, W / 2, y); y -= 76; } if (name) { let s = 90; do x.font = `700 ${s}px ${NAME}`; while (x.measureText(name).width > W * .85 && (s -= 4) > 40); x.fillText(name, W / 2, y); }
 }
 const TYPES = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4d0028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], videoType = () => typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? '' : TYPES.find(t => MediaRecorder.isTypeSupported(t)) || '';
 // draw(u): 0~1 사이 한 순간을 그린 캔버스. 화면에 보이는 속도 그대로 담는다
