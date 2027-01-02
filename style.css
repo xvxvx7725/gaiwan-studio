@@ -392,3 +392,31 @@ li, dd, p { text-wrap: pretty; }
 :root[data-lang=en] .teas button :is(b, small) { margin-inline: -4px; letter-spacing: -.03em; }
 @media (min-width: 761px) and (max-width: 1199px) { #cut { bottom: 86px; width: 180px; height: 132px; } }
 #panel h3 + p + .row { margin-top: 10px; }
+
+/* ── 작은 화면의 전시장 ── 위쪽은 한 줄만 남기고, 찾기 줄은 화면을 내리면 접힌다 */
+#sortBy { display: none; }
+@media (max-width: 760px) {
+  #gallery > header { padding: 6px 10px; gap: 6px; min-height: 56px; flex-wrap: nowrap; } #gallery > header > div { display: flex; align-items: baseline; gap: 9px; min-width: 0; } #gallery header h2 { font-size: 20px; white-space: nowrap; } #gallery header p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #gallery > header .seg { display: none; }
+  #finder { position: sticky; top: 56px; z-index: 4; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 12px 10px; background: rgba(24, 25, 29, .96); transition: transform .24s cubic-bezier(.3, .7, .3, 1); } #finder[data-fold] { transform: translateY(calc(-100% - 2px)); }
+  #finder input, #sortBy { height: 42px; min-height: 0; } #sortBy { display: block; font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); background: #26282e; border: 1px solid #4a4d55; border-radius: 10px; padding: 0 8px; max-width: 42vw; }
+  #finder .chips { grid-column: 1/-1; flex-wrap: wrap; overflow: visible; gap: 7px; margin: 0; padding: 0; } #finder .chips button { min-height: 38px; padding: 4px 12px; font-size: 15px; }
+  #shelf { padding-top: 16px; }
+  .star { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0 16px; align-items: center; } #shelf .star .ph { width: calc(100% + 16px); margin: 0 0 0 -16px; } .star > div { margin-top: 0; gap: 5px; } #shelf .star h3 { font-size: 23px; line-height: 1.2; } .star .by, .star .soft { font-size: 15px; line-height: 1.4; } #shelf .star .main { margin-top: 8px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { #finder { transition: none; } }
+
+/* ── 선물하기 ── */
+.hues { display: flex; gap: 14px; margin-top: 14px; } .hues button { width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); } .hues button:hover { background: var(--c); } .hues button[aria-pressed=true] { background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14), 0 0 0 3px #fff, 0 0 0 5.5px var(--blue); }
+#gLet { width: 100%; font: inherit; font-size: 16px; line-height: 1.6; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); resize: vertical; margin-top: 4px; } #gLet + .chips { margin-top: 8px; }
+.note { background: #fbf6ea; color: #33291d; border-radius: 6px; padding: 22px 22px 18px; font-family: "Gowun Batang", "Batang", serif; box-shadow: 0 1px 0 #e7dcc4, 0 10px 26px -14px rgba(60, 40, 15, .45); } .note b { display: block; font-size: 18px; margin-bottom: 8px; } #panel .note p { margin: 0; font-size: 18px; line-height: 1.75; color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; } .note small { display: block; margin-top: 12px; text-align: right; font-size: 16px; }
+#panel .big { font-size: 20px; font-weight: 700; }
+
+[data-stage=gift] #aid, [data-stage=gift][data-guest] :is(#steps, #bookBtn) { display: none !important; } [data-stage=gift][data-guest] #homeBtn { margin-right: auto; }
+body[data-unwrap] #panel { top: auto; height: auto; min-height: 0; } body[data-unwrap] #panel .grip { display: none; } body[data-running] #panel { opacity: 0; pointer-events: none; }
+
+/* ── 찻자리 꾸미기 ── */
+.picked { background: var(--tint); border-radius: 16px; padding: 12px 14px 14px; display: grid; gap: 8px; } .picked > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .picked b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .picked button { background: #fff; } .picked > div:first-child button { min-height: 40px; padding: 4px 12px; font-size: 15px; }
+#panel .row.even[style*="--n:4"] > button { padding-inline: 4px; font-size: 15px; }
+
+/* ── 우리다 인스타그램 ── */
+.urida { background: var(--fill); border-radius: 16px; padding: 16px; display: grid; gap: 6px; word-break: keep-all; } .urida b { font-size: 16px; } .urida small { justify-self: start; background: #e3b96d; color: #241804; border-radius: 6px; padding: 2px 9px; font-weight: 700; } #panel .urida p { margin: 0; font-size: 15px; color: var(--soft); } .urida a { display: grid; place-items: center; min-height: 46px; margin-top: 6px; padding: 6px 12px; border-radius: 12px; background: var(--white); color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); } .urida a:hover { background: var(--press); } .boss input { width: 100%; }
