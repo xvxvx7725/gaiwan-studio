@@ -2200,5 +2200,6 @@ export default {
 "제자리로": "Reset",
 "치우기": "Remove",
 "차포 너비": "Runner width",
-"조명과 카메라": "Light & camera"
+"조명과 카메라": "Light & camera",
+"뚜껑을 뒤로 살짝 밀어 좁은 틈을 냈어요. 찻잎은 뚜껑에 걸리고 차만 흘러나와요.": "The lid slides back a little to open a narrow gap. It holds back the leaves, so only the tea flows out."
 };

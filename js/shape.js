@@ -58,6 +58,15 @@ export function fitLid(parts) { const trim = .22; // 나중에 깎아 줄어들 
 
 // 조립했을 때 각 부분의 높이(굽기 전 cm)
 export function rest(parts) { const m = mouth(parts), by = stats(parts.saucer).floor + .02, y = drop(m.I, m.H, m.R); return { bowl: by, lid: by + y + m.lh, lidRim: y, lidH: m.lh, saucer: 0 }; }
+// 뚜껑을 s만큼 뒤로(-x) 밀었을 때 손가락으로 눌러 앉는 자리. 테두리가 잔 벽을 타고 올라 앞이 조금 숙고, 앞쪽에만 초승달 틈이 생긴다
+//   rise(s, b): 기울기 b로 기운 뚜껑이 잔에 닿는 높이, at(s): 가장 깊이 앉는 { y, b }, open(w): 틈이 w만큼 벌어지는 s
+export function lidSeat(parts) {
+  const m = mouth(parts), { R, inR, H, I } = m, dome = Math.max(.3, m.lh - parts.lid.f.h - .3), A = Array.from({ length: 25 }, (_, i) => [Math.cos(i / 24 * Math.PI), Math.sin(i / 24 * Math.PI)]), wide = y => { if (y >= H) return inR; for (let i = 1; i < N; i++) if (I[i][1] >= y) return lerp(I[i - 1][0], I[i][0], clamp((y - I[i - 1][1]) / (I[i][1] - I[i - 1][1] || 1))); return inR; };
+  const rise = (s, b) => { const c = 1 / Math.hypot(1, b); let a = -9; for (const [p, q] of A) { const x = p * R * c; a = Math.max(a, drop(I, H, Math.hypot(x - s, q * R)) + b * x); const u = p * inR + s, r = Math.hypot(u, q * inR); if (r < R * .98) a = Math.max(a, H - dome * (1 - (r / R) ** 2) + b * u); } return a; };
+  const at = s => { let l = -.1, h = .42; for (let i = 0; i < 16; i++) { const a = l + (h - l) / 3, b = h - (h - l) / 3; rise(s, a) <= rise(s, b) ? h = b : l = a; } const b = (l + h) / 2; return { y: rise(s, b), b }; };
+  const gap = s => { const q = at(s), c = 1 / Math.hypot(1, q.b); return wide(q.y - q.b * R * c) - (R * c - s); };
+  return { rise, at, gap, lh: m.lh, R, open: w => { let s = 0; const far = Math.max(.25, m.outR - R - .04, m.over ? R - inR + w : 0); while (s < far && gap(s) < w) s += .02; return Math.min(s, far); } };
+}
 const SEG = 120;
 // fx: { warp, sag, open(0~1 물레에서 구멍 낸 정도), lump }
 export function build(part, key, { form = null, D = part.D, fx = {}, well = 0, seg = 0 } = {}) {
